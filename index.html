@@ -1,0 +1,2867 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Random Reel — your own shuffled YouTube feed</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#12151c;
+    --panel:#1b2029;
+    --card:#20262f;
+    --card-hi:#262d38;
+    --line:#2e3540;
+    --amber:#e8a33d;
+    --amber-dim:#7a5a29;
+    --teal:#52b7a5;
+    --red:#d96c6c;
+    --text:#ede8dc;
+    --muted:#8b93a3;
+    --shadow: 0 12px 30px rgba(0,0,0,0.35);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1200px 600px at 10% -10%, #1a2130 0%, transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, #1a1d27 0%, transparent 55%),
+      var(--ink);
+    color:var(--text);
+    font-family:'Inter', sans-serif;
+    min-height:100vh;
+  }
+  ::selection{ background:var(--amber); color:#12151c; }
+
+  header.top{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:22px 28px 18px;
+    border-bottom:1px solid var(--line);
+  }
+  .brand{ display:flex; align-items:baseline; gap:12px; }
+  .brand h1{
+    font-family:'Oswald', sans-serif;
+    font-weight:700;
+    letter-spacing:0.04em;
+    font-size:28px;
+    margin:0;
+    text-transform:uppercase;
+  }
+  .brand h1 span{ color:var(--amber); }
+  .brand .tag{
+    font-family:'Space Mono', monospace;
+    font-size:12px;
+    color:var(--muted);
+    letter-spacing:0.03em;
+  }
+  .top-actions{ display:flex; gap:10px; }
+  .icon-btn{
+    background:transparent; border:1px solid var(--line); color:var(--text);
+    border-radius:8px; padding:9px 14px; cursor:pointer; font-family:'Inter',sans-serif;
+    font-size:13px; font-weight:600; display:flex; gap:8px; align-items:center;
+    transition:border-color .15s, background .15s;
+  }
+  .icon-btn:hover{ border-color:var(--amber); background:rgba(232,163,61,0.08); }
+
+  .layout{
+    display:grid;
+    grid-template-columns: 372px 1fr;
+    gap:0;
+    min-height:calc(100vh - 76px);
+  }
+  @media (max-width: 860px){
+    .layout{ grid-template-columns: 1fr; }
+  }
+
+  aside.channels{
+    border-right:1px solid var(--line);
+    padding:22px;
+    background:var(--panel);
+  }
+  aside.channels h2{
+    font-family:'Oswald', sans-serif;
+    text-transform:uppercase;
+    font-size:14px;
+    letter-spacing:0.08em;
+    color:var(--muted);
+    margin:0 0 14px;
+  }
+  .add-panel{
+    background:var(--card); border:1px solid var(--line); border-radius:11px;
+    padding:14px; margin-bottom:18px;
+  }
+  .add-row{ display:flex; gap:6px; margin-bottom:10px; }
+  .add-row:last-child{ margin-bottom:0; }
+  .add-row input, .add-row select{
+    flex:1; background:var(--ink); border:1px solid var(--line); border-radius:7px;
+    padding:9px 10px; color:var(--text); font-size:12.5px; font-family:'Inter',sans-serif;
+    min-width:0;
+  }
+  .add-row select{ font-family:'Inter',sans-serif; cursor:pointer; }
+  .add-row input:focus, .add-row select:focus{ outline:none; border-color:var(--amber); }
+  .add-row .valnum{ flex:0 0 72px; font-family:'Space Mono',monospace; }
+  .add-row button{
+    background:var(--amber); color:#1a1305; border:none; border-radius:7px;
+    padding:0 16px; font-weight:700; cursor:pointer; font-size:18px; line-height:1;
+    flex-shrink:0;
+  }
+  .add-row button:disabled{ opacity:0.5; cursor:default; }
+  .add-panel-label{ font-size:11px; color:var(--muted); margin:0 0 5px; text-transform:uppercase; letter-spacing:0.05em; }
+  .val-hint{ font-size:10.5px; color:var(--muted); margin:-6px 0 10px; }
+  .weight-row{ align-items:center; }
+  .chk{ display:flex; align-items:center; gap:6px; font-size:12px; color:var(--text); white-space:nowrap; cursor:pointer; }
+  .chk input{ flex:0 0 auto !important; width:auto !important; margin:0; padding:0; accent-color:var(--amber); }
+  .field label.chk{ display:flex; color:var(--text); font-weight:500; margin-bottom:0; }
+  .bulk-bar{ display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+  .bulk-bar .chk{ color:var(--muted); font-size:11.5px; font-family:'Space Mono',monospace; }
+  .bulk-btns{ display:flex; gap:6px; flex-wrap:wrap; }
+  .mini-text{
+    background:transparent; border:1px solid var(--line); color:var(--text); border-radius:7px;
+    padding:6px 10px; font-size:12px; font-weight:600; cursor:pointer; font-family:'Inter',sans-serif;
+  }
+  .mini-text:hover{ border-color:var(--amber); background:rgba(232,163,61,0.08); }
+  .mini-text:disabled{ opacity:0.4; cursor:default; border-color:var(--line); background:transparent; }
+  ul.chlist input.sel-box{ flex-shrink:0; margin:0; accent-color:var(--amber); cursor:pointer; }
+  .weight-row input[type=range]{ flex:1; padding:0; background:transparent; border:none; accent-color:var(--amber); }
+  .weight-row input[type=range]:disabled{ opacity:0.35; }
+  .w-val{ font-family:'Space Mono',monospace; font-size:11.5px; color:var(--amber); min-width:46px; text-align:right; }
+  .ch-share{ font-size:11px; color:var(--teal); font-family:'Space Mono',monospace; }
+  .share-summary{ font-size:11px; color:var(--muted); font-family:'Space Mono',monospace; line-height:1.5; margin:-4px 0 12px; }
+  .btn-full{
+    width:100%; justify-content:center; background:var(--amber); color:#1a1305;
+    border:none; border-radius:7px; padding:10px; font-weight:700; cursor:pointer;
+    font-size:13px; font-family:'Oswald',sans-serif; text-transform:uppercase; letter-spacing:0.03em;
+  }
+  .btn-full:disabled{ opacity:0.5; cursor:default; }
+  .hint{ font-size:11.5px; color:var(--muted); line-height:1.5; margin:8px 0 16px; }
+  .hint code{ background:var(--card); padding:1px 5px; border-radius:4px; font-family:'Space Mono',monospace; }
+
+  #searchResults{ display:flex; flex-direction:column; gap:7px; }
+  .sr-item{
+    display:flex; align-items:center; gap:9px;
+    background:var(--ink); border:1px solid var(--line); border-radius:8px; padding:7px 8px;
+  }
+  .sr-item img{ width:30px; height:30px; border-radius:50%; object-fit:cover; background:var(--line); flex-shrink:0; }
+  .sr-meta{ flex:1; min-width:0; }
+  .sr-name{ font-size:12.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sr-sub{ font-size:10.5px; color:var(--muted); font-family:'Space Mono',monospace; }
+  .sr-item .mini-btn:hover{ color:var(--amber); border-color:var(--amber); }
+
+  ul.chlist{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }
+  ul.chlist li{
+    display:flex; align-items:center; gap:10px;
+    background:var(--card); border:1px solid var(--line); border-radius:9px;
+    padding:9px 10px;
+  }
+  ul.chlist img{ width:34px; height:34px; border-radius:50%; flex-shrink:0; background:var(--line); object-fit:cover; }
+  .ch-meta{ flex:1; min-width:0; }
+  .ch-name{ font-size:13px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ch-name .label-pill{
+    font-size:10px; font-weight:600; color:var(--ink); background:var(--teal);
+    border-radius:5px; padding:1px 6px; margin-left:6px; text-transform:uppercase; letter-spacing:0.03em;
+  }
+  .ch-mode{ font-size:11px; color:var(--amber); font-family:'Space Mono',monospace; }
+  .ch-count{ font-size:11px; color:var(--muted); font-family:'Space Mono',monospace; }
+  .ch-actions{ display:flex; gap:4px; flex-shrink:0; }
+  .mini-btn{
+    background:transparent; border:1px solid var(--line); color:var(--muted);
+    border-radius:6px; width:26px; height:26px; cursor:pointer; font-size:13px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .mini-btn:hover{ color:var(--text); border-color:var(--muted); }
+  .mini-btn.danger:hover{ color:var(--red); border-color:var(--red); }
+  .mini-btn.spin{ animation: spin 0.9s linear infinite; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+
+  .empty-note{ color:var(--muted); font-size:12.5px; line-height:1.6; padding:10px 2px; }
+
+  main.feed{ padding:26px 30px 60px; }
+  .controls{
+    display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+    margin-bottom:22px;
+  }
+  .btn-primary{
+    background:var(--amber); color:#1a1305; border:none; border-radius:9px;
+    padding:13px 22px; font-weight:700; font-size:14px; cursor:pointer;
+    font-family:'Oswald', sans-serif; text-transform:uppercase; letter-spacing:0.03em;
+    box-shadow: 0 6px 18px rgba(232,163,61,0.18);
+    transition: transform .1s;
+  }
+  .btn-primary:hover{ transform:translateY(-1px); }
+  .btn-primary:active{ transform:translateY(0); }
+  .btn-primary:disabled{ opacity:0.4; cursor:default; transform:none; box-shadow:none; }
+  .btn-secondary{
+    background:transparent; border:1px solid var(--line); color:var(--text);
+    border-radius:9px; padding:12px 18px; font-size:13px; font-weight:600; cursor:pointer;
+  }
+  .btn-secondary:hover{ border-color:var(--muted); }
+  .status-line{ font-size:12.5px; color:var(--muted); font-family:'Space Mono',monospace; }
+  #cloudBadge{ font-size:12px; padding:8px 11px; }
+  #cloudBadge.err{ border-color:var(--red); color:#f2c6c6; }
+  .cloud-box{ background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; }
+  .status-bar{ position:sticky; top:0; z-index:30; background:var(--ink); padding:9px 0; margin-bottom:6px; min-height:34px; }
+  .tabs{ display:flex; gap:6px; margin-bottom:22px; border-bottom:1px solid var(--line); }
+  .tab{
+    background:transparent; border:none; border-bottom:2px solid transparent; margin-bottom:-1px;
+    color:var(--muted); font-family:'Oswald',sans-serif; text-transform:uppercase; letter-spacing:0.05em;
+    font-size:14px; padding:10px 16px; cursor:pointer;
+  }
+  .tab:hover{ color:var(--text); }
+  .tab.active{ color:var(--amber); border-bottom-color:var(--amber); }
+  .single-select{
+    background:var(--card); border:1px solid var(--line); border-radius:9px; padding:12px 14px;
+    color:var(--text); font-size:13px; font-family:'Inter',sans-serif; flex:1; min-width:240px; max-width:560px; cursor:pointer;
+  }
+  .single-select:focus{ outline:none; border-color:var(--amber); }
+  .cf-panel{ background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:18px; max-width:760px; }
+  .cf-toolbar{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px; }
+  .cf-filter{
+    flex:1; min-width:150px; background:var(--ink); border:1px solid var(--line); border-radius:7px;
+    padding:8px 10px; color:var(--text); font-size:12.5px; font-family:'Inter',sans-serif;
+  }
+  .cf-filter:focus{ outline:none; border-color:var(--amber); }
+  .cf-list{ max-height:300px; overflow-y:auto; display:flex; flex-direction:column; gap:6px; padding-right:4px; }
+  .cf-item{
+    display:flex; align-items:center; gap:10px; background:var(--ink); border:1px solid var(--line);
+    border-radius:8px; padding:7px 9px; cursor:pointer;
+  }
+  .cf-item:hover{ border-color:var(--muted); }
+  .cf-item input{ flex-shrink:0; margin:0; accent-color:var(--amber); }
+  .cf-item img{ width:28px; height:28px; border-radius:50%; object-fit:cover; background:var(--line); flex-shrink:0; }
+  .cf-meta{ min-width:0; flex:1; }
+  .cf-name{ font-size:12.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .cf-name .label-pill{
+    font-size:9.5px; font-weight:600; color:var(--ink); background:var(--teal);
+    border-radius:5px; padding:1px 6px; margin-left:6px; text-transform:uppercase; letter-spacing:0.03em;
+  }
+  .cf-sub{ font-size:10.5px; color:var(--muted); font-family:'Space Mono',monospace; }
+  .cf-weighted{ margin-top:10px; font-size:11.5px; color:var(--muted); }
+  .feed-bar-bottom{ margin-top:22px; margin-bottom:0; padding-top:18px; border-top:1px solid var(--line); max-width:760px; }
+
+  .stub-thumb{ cursor:pointer; }
+  .stub-thumb::after{
+    content:'▶'; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+    width:46px; height:46px; border-radius:50%; background:rgba(0,0,0,0.65); color:#fff;
+    display:flex; align-items:center; justify-content:center; font-size:18px; padding-left:3px;
+    opacity:0; transition:opacity .15s; pointer-events:none;
+  }
+  .stub-thumb:hover::after{ opacity:1; }
+  .stub-foot{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:auto; }
+  .stub-foot .stub-date{ margin-top:0; }
+  .watch-btn{
+    background:transparent; border:1px solid var(--amber-dim); color:var(--amber); border-radius:7px;
+    padding:5px 11px; font-size:12px; font-weight:600; cursor:pointer; font-family:'Inter',sans-serif;
+  }
+  .watch-btn:hover{ background:rgba(232,163,61,0.12); border-color:var(--amber); }
+
+  .player{ position:fixed; inset:0; z-index:70; background:var(--ink); display:none; flex-direction:column; }
+  .player.open{ display:flex; }
+  .player-bar{
+    display:flex; align-items:center; justify-content:space-between; gap:14px;
+    padding:8px 14px; background:var(--panel); border-bottom:1px solid var(--line); flex-shrink:0;
+  }
+  .player-meta{ min-width:0; flex:1; }
+  .player-title{ font-size:13.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .player-sub{ font-size:11.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .player-actions{ display:flex; gap:8px; flex-shrink:0; }
+  .pbtn{
+    background:transparent; border:1px solid var(--line); color:var(--text); border-radius:8px;
+    padding:8px 13px; font-size:13px; font-weight:600; cursor:pointer; font-family:'Inter',sans-serif;
+    text-decoration:none; display:flex; align-items:center; white-space:nowrap;
+  }
+  .pbtn:hover{ border-color:var(--amber); background:rgba(232,163,61,0.08); }
+  .pbtn:disabled{ opacity:0.35; cursor:default; border-color:var(--line); background:transparent; }
+  .player-stage{
+    flex:1; min-height:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:24px; padding:24px; text-align:center;
+  }
+  .next-big{
+    background:var(--amber); color:#1a1305; border:none; border-radius:18px;
+    width:min(560px, 92%); height:min(46vh, 280px); cursor:pointer;
+    font-family:'Oswald',sans-serif; font-size:clamp(32px, 6vw, 56px); font-weight:700;
+    text-transform:uppercase; letter-spacing:0.05em; box-shadow:0 18px 50px rgba(232,163,61,0.22);
+  }
+  .next-big:hover{ filter:brightness(1.07); }
+  .next-big:active{ transform:scale(0.99); }
+  .player-hint{ color:var(--muted); font-size:13px; line-height:1.7; max-width:540px; }
+  .player-hint kbd{
+    background:var(--card); border:1px solid var(--line); border-radius:4px; padding:1px 6px;
+    font-family:'Space Mono',monospace; font-size:11.5px; color:var(--text);
+  }
+  @media (max-width:640px){
+    .player-bar{ flex-wrap:wrap; }
+    .player-meta{ flex-basis:100%; }
+  }
+
+  .banner{
+    background:linear-gradient(135deg, rgba(232,163,61,0.12), rgba(232,163,61,0.03));
+    border:1px solid var(--amber-dim);
+    border-radius:12px; padding:18px 20px; margin-bottom:24px;
+    font-size:13.5px; line-height:1.6;
+  }
+  .banner b{ color:var(--amber); }
+  .banner ol{ margin:10px 0 4px 18px; padding:0; }
+  .banner a{ color:var(--teal); }
+
+  .reel{ display:flex; flex-direction:column; gap:20px; max-width:760px; }
+
+  .stub{
+    position:relative;
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:14px;
+    overflow:hidden;
+    display:flex;
+    box-shadow:var(--shadow);
+    animation: dropIn .35s ease;
+  }
+  @keyframes dropIn{
+    from{ opacity:0; transform:translateY(8px); }
+    to{ opacity:1; transform:translateY(0); }
+  }
+  .stub .perf{
+    width:16px; flex-shrink:0;
+    background-image: radial-gradient(circle, var(--ink) 3.5px, transparent 3.6px);
+    background-size: 16px 16px;
+    background-position: 0 4px;
+    background-repeat: repeat-y;
+    background-color: var(--card-hi);
+    border-right:1px dashed var(--line);
+  }
+  .stub-body{ display:flex; flex:1; min-width:0; }
+  .stub-thumb{ position:relative; width:220px; flex-shrink:0; background:#000; }
+  .stub-thumb img{ width:100%; height:100%; object-fit:cover; display:block; aspect-ratio:16/9; }
+  .stub-dur{
+    position:absolute; bottom:6px; right:6px;
+    background:rgba(0,0,0,0.75); color:#fff; font-family:'Space Mono',monospace;
+    font-size:11px; padding:2px 6px; border-radius:4px;
+  }
+  .stub-num{
+    position:absolute; top:6px; left:6px;
+    background:rgba(0,0,0,0.6); color:var(--amber); font-family:'Space Mono',monospace;
+    font-size:11px; padding:2px 6px; border-radius:4px; letter-spacing:0.04em;
+  }
+  .stub-views{
+    position:absolute; top:6px; right:6px;
+    background:rgba(0,0,0,0.6); color:var(--teal); font-family:'Space Mono',monospace;
+    font-size:11px; padding:2px 6px; border-radius:4px;
+  }
+  .stub-info{ padding:14px 16px; display:flex; flex-direction:column; gap:6px; min-width:0; }
+  .stub-title{ font-size:14.5px; font-weight:600; line-height:1.35; }
+  .stub-title a{ color:var(--text); text-decoration:none; }
+  .stub-title a:hover{ color:var(--amber); }
+  .stub-ch{ display:flex; align-items:center; gap:7px; font-size:12.5px; color:var(--muted); }
+  .stub-ch img{ width:18px; height:18px; border-radius:50%; object-fit:cover; }
+  .stub-ch .label-pill{
+    font-size:9.5px; font-weight:600; color:var(--ink); background:var(--teal);
+    border-radius:5px; padding:1px 5px; text-transform:uppercase; letter-spacing:0.03em;
+  }
+  .stub-date{ font-size:11.5px; color:var(--muted); font-family:'Space Mono',monospace; margin-top:auto; }
+
+  @media (max-width:560px){
+    .stub-body{ flex-direction:column; }
+    .stub-thumb{ width:100%; height:180px; }
+  }
+
+  .empty-reel{
+    border:1px dashed var(--line); border-radius:14px; padding:50px 30px;
+    text-align:center; color:var(--muted); max-width:760px;
+  }
+  .empty-reel .big{ font-family:'Oswald', sans-serif; text-transform:uppercase; font-size:18px; color:var(--text); margin-bottom:8px; letter-spacing:0.03em; }
+
+  .modal-backdrop{
+    position:fixed; inset:0; background:rgba(0,0,0,0.6); display:none;
+    align-items:center; justify-content:center; z-index:50; padding:20px;
+  }
+  .modal-backdrop.open{ display:flex; }
+  .modal{
+    background:var(--panel); border:1px solid var(--line); border-radius:14px;
+    max-width:440px; width:100%; padding:26px; box-shadow:var(--shadow);
+  }
+  .modal h3{ font-family:'Oswald',sans-serif; text-transform:uppercase; letter-spacing:0.04em; margin:0 0 16px; font-size:18px; }
+  .field{ margin-bottom:16px; }
+  .field label{ display:block; font-size:12.5px; color:var(--muted); margin-bottom:6px; font-weight:600; }
+  .field input[type=text], .field input[type=password], .field input[type=number], .field select{
+    width:100%; background:var(--card); border:1px solid var(--line); border-radius:8px;
+    padding:10px 11px; color:var(--text); font-size:13px; font-family:'Space Mono',monospace;
+  }
+  .field select{ font-family:'Inter',sans-serif; cursor:pointer; }
+  .field input:focus, .field select:focus{ outline:none; border-color:var(--amber); }
+  .field .sub{ font-size:11.5px; color:var(--muted); margin-top:6px; line-height:1.5; }
+  .field-row{ display:flex; gap:8px; }
+  .field-row > div{ flex:1; }
+  .modal-actions{ display:flex; justify-content:flex-end; gap:10px; margin-top:6px; flex-wrap:wrap; }
+  .modal ol{ margin:0 0 16px 18px; padding:0; font-size:12.5px; color:var(--muted); line-height:1.8; }
+  .modal a{ color:var(--teal); }
+
+  #toastHost{
+    position:fixed; top:14px; left:50%; transform:translateX(-50%); z-index:90;
+    display:flex; flex-direction:column; gap:8px; align-items:center; pointer-events:none; width:min(500px, 92vw);
+  }
+  .toast{
+    background:var(--card); border:1px solid var(--line); color:var(--text);
+    padding:12px 18px; border-radius:9px; font-size:13px; box-shadow:var(--shadow);
+    z-index:90; max-width:min(500px, 90vw);
+  }
+  .toast.err{ border-color:var(--red); color:#f2c6c6; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <h1>Random<span>Reel</span></h1>
+    <span class="tag">/ your own shuffled feed — no shorts, no algorithm</span>
+  </div>
+  <div class="top-actions">
+    <button class="icon-btn" id="cloudBadge" style="display:none;" title="Settings sync"></button>
+    <button class="icon-btn" id="openBackup">⇅ Backup/Restore</button>
+    <button class="icon-btn" id="openSettings">⚙ Settings</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="channels">
+    <h2>Channels</h2>
+
+    <div class="add-panel">
+      <div class="add-panel-label">Add a channel entry</div>
+      <div class="add-row">
+        <input id="channelInput" type="text" placeholder="Paste channel URL or @handle" />
+      </div>
+      <div class="add-row">
+        <select id="indexModeInput">
+          <option value="count">Fixed video count</option>
+          <option value="date">Days back from today</option>
+          <option value="popular">Most popular of last N days</option>
+        </select>
+      </div>
+      <div class="add-row">
+        <input id="indexValueInput" class="valnum" type="number" min="1" placeholder="300" style="flex:1;" />
+        <input id="indexValue2Input" class="valnum" type="number" min="1" placeholder="7" style="flex:1; display:none;" />
+      </div>
+      <div class="val-hint" id="valueHint">Number of most recent videos to index.</div>
+      <div class="add-row weight-row">
+        <label class="chk"><input type="checkbox" id="pinInput"> Pin share</label>
+        <input type="range" id="weightInput" min="0.1" max="100" step="0.1" value="5" disabled>
+        <span class="w-val" id="weightVal">auto</span>
+      </div>
+      <div class="val-hint">Auto = an equal slice of whatever the pinned entries leave over. Pinned = this entry gets that % of all picks, however many entries you have.</div>
+      <div class="add-row">
+        <select id="contentTypeInput" title="Which kind of videos this entry picks from">
+          <option value="videos">Videos only (no Shorts)</option>
+          <option value="shorts">Shorts only</option>
+          <option value="both">Videos + Shorts</option>
+        </select>
+      </div>
+      <div class="val-hint">With "Shorts only", the count / days / top-N above apply to Shorts.</div>
+      <div class="add-row">
+        <input id="labelInput" type="text" placeholder="Optional label (e.g. &quot;recent&quot;, &quot;full archive&quot;)" />
+        <button id="addChannelBtn">+</button>
+      </div>
+    </div>
+    <div class="hint">
+      Paste anything like <code>youtube.com/@channel</code>, <code>youtube.com/channel/UC...</code>, or just <code>@handle</code>. You can add the <b>same channel more than once</b> — e.g. one entry set to the last 30 days, another set to a fixed 1000 videos, another set to "top 30 of the last day" — to control exactly how much recency, depth, and popularity each channel gets in the shuffle.
+    </div>
+    <div class="add-panel">
+      <div class="add-panel-label">Search YouTube channels</div>
+      <div class="add-row">
+        <input id="searchInput" type="text" placeholder="Search by channel name" />
+        <button id="searchBtn" title="Search">🔍</button>
+      </div>
+      <div class="val-hint" style="margin:0 0 8px;">Press + on a result to add it using the mode, amount and label set in the panel above. Each search costs ~100 API quota units.</div>
+      <div id="searchResults"></div>
+    </div>
+    <button class="icon-btn" id="openBulk" style="width:100%; justify-content:center; margin-bottom:18px;">☰ Bulk add channels</button>
+    <div class="bulk-bar">
+      <label class="chk" title="Select or deselect every entry"><input type="checkbox" id="selAll"> <span id="selCount">0 entries</span></label>
+      <div class="bulk-btns">
+        <button class="mini-text" id="syncAllBtn" title="Re-sync every entry">↻ Sync all</button>
+        <button class="mini-text" id="syncSelBtn" title="Re-sync only the ticked entries" disabled>↻ Selected</button>
+        <button class="mini-text" id="editBulkBtn" title="Change settings for the ticked entries, or for all of them">✎ Edit…</button>
+      </div>
+    </div>
+    <div class="share-summary" id="shareSummary"></div>
+    <ul class="chlist" id="chList"></ul>
+    <div class="empty-note" id="chEmptyNote" style="display:none;">No channels yet. Add one above to start building your feed.</div>
+  </aside>
+
+  <main class="feed">
+    <div id="noKeyBanner" class="banner" style="display:none;">
+      <b>You need a free YouTube API key first.</b> This app talks to YouTube directly from your browser — no server, no middleman — but Google requires a key to do that.
+      <ol>
+        <li>Go to <a href="https://console.cloud.google.com" target="_blank">console.cloud.google.com</a> and sign in.</li>
+        <li>Create a new project (top-left project picker → New Project).</li>
+        <li>Go to <b>APIs &amp; Services → Library</b>, search <b>YouTube Data API v3</b>, and click <b>Enable</b>.</li>
+        <li>Go to <b>APIs &amp; Services → Credentials → Create Credentials → API key</b>, then copy it.</li>
+      </ol>
+      Then click <b>Settings</b> above and paste it in. It's free — 10,000 requests/day, plenty for personal use.
+    </div>
+
+    <div class="status-line status-bar" id="statusLine"></div>
+
+    <div class="tabs">
+      <button class="tab active" id="tabMixed">Mixed feed</button>
+      <button class="tab" id="tabCustom">Custom feed</button>
+    </div>
+
+    <section id="mixedSection">
+      <div class="controls">
+        <button class="btn-primary" id="shuffleBtn">🔀 Shuffle next</button>
+        <button class="btn-secondary" id="shuffle5Btn">+5 more</button>
+        <button class="btn-secondary" id="shuffle100Btn">+100</button>
+        <button class="btn-secondary" id="watchBtn">▶ Watch mode</button>
+        <button class="btn-secondary" id="clearBtn">Clear feed</button>
+      </div>
+
+      <div class="reel" id="reel"></div>
+
+      <div class="controls feed-bar-bottom" id="mixedBottomBar" style="display:none;">
+        <button class="btn-primary" id="shuffleBtnB">🔀 Shuffle next</button>
+        <button class="btn-secondary" id="shuffle5BtnB">+5 more</button>
+        <button class="btn-secondary" id="shuffle100BtnB">+100</button>
+        <button class="btn-secondary" id="watchBtnB">▶ Watch mode</button>
+        <button class="btn-secondary" id="clearBtnB">Clear feed</button>
+        <button class="btn-secondary" id="toCustomBtnB">Custom feed ➜</button>
+      </div>
+    </section>
+
+    <section id="customSection" style="display:none;">
+      <div class="cf-panel">
+        <div class="cf-toolbar">
+          <input type="text" id="customFilter" class="cf-filter" placeholder="Filter entries by name or label…">
+          <button class="mini-text" id="customSelectAll" title="Choose every entry shown below">Select all</button>
+          <button class="mini-text" id="customDeselectAll" title="Un-choose every entry shown below">Deselect all</button>
+          <button class="mini-text" id="customFromSidebar" title="Choose exactly the entries ticked in the sidebar list">⇦ Sidebar ticks</button>
+        </div>
+        <div class="cf-list" id="customList"></div>
+        <label class="chk cf-weighted"><input type="checkbox" id="customWeighted" checked> Use pinned shares (off = every chosen entry is equally likely)</label>
+      </div>
+      <div class="controls">
+        <button class="btn-primary" id="customShuffleBtn">🔀 Shuffle next</button>
+        <button class="btn-secondary" id="customShuffle5Btn">+5 more</button>
+        <button class="btn-secondary" id="customShuffle100Btn">+100</button>
+        <button class="btn-secondary" id="customWatchBtn">▶ Watch mode</button>
+        <button class="btn-secondary" id="customClearBtn">Clear feed</button>
+        <span class="status-line" id="customInfo"></span>
+      </div>
+
+      <div class="reel" id="customReel"></div>
+
+      <div class="controls feed-bar-bottom" id="customBottomBar" style="display:none;">
+        <button class="btn-primary" id="customShuffleBtnB">🔀 Shuffle next</button>
+        <button class="btn-secondary" id="customShuffle5BtnB">+5 more</button>
+        <button class="btn-secondary" id="customShuffle100BtnB">+100</button>
+        <button class="btn-secondary" id="customWatchBtnB">▶ Watch mode</button>
+        <button class="btn-secondary" id="customClearBtnB">Clear feed</button>
+        <button class="btn-secondary" id="toMixedBtnB">⇦ Mixed feed</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="player" id="player">
+  <div class="player-bar">
+    <div class="player-meta">
+      <div class="player-title" id="playerTitle">Watch mode</div>
+      <div class="player-sub" id="playerSub"></div>
+    </div>
+    <div class="player-actions">
+      <button class="pbtn" id="playerPrev" title="Previous video (←)">⏮ Prev</button>
+      <button class="pbtn" id="playerReopen" title="Open the current video in the YouTube tab again">↗ Reopen</button>
+      <button class="pbtn" id="playerClose" title="Close (Esc)">✕ Close</button>
+    </div>
+  </div>
+  <div class="player-stage">
+    <button class="next-big" id="playerNext">Next ⏭</button>
+    <div class="player-hint">
+      Every video opens in one YouTube tab that gets reused, so you won't end up with a pile of tabs.<br>
+      <b>Tip:</b> drag that YouTube tab out into its own window beside this one — then Next is a single click with no tab switching.<br>
+      Keys: <kbd>Space</kbd> or <kbd>→</kbd> next · <kbd>←</kbd> previous · <kbd>Esc</kbd> close
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="bulkEditModal">
+  <div class="modal" style="max-width:520px; max-height:92vh; overflow-y:auto;">
+    <h3>Edit multiple entries</h3>
+    <div class="field">
+      <label>Apply to</label>
+      <select id="beScope"></select>
+    </div>
+    <div class="field">
+      <label>Indexing</label>
+      <select id="beMode">
+        <option value="">— leave unchanged —</option>
+        <option value="count">Fixed video count</option>
+        <option value="date">Days back from today</option>
+        <option value="popular">Most popular of last N days</option>
+      </select>
+      <div class="field-row" id="beValueRow" style="display:none; margin-top:8px;">
+        <div><input type="number" id="beValue" min="1" /></div>
+        <div><input type="number" id="beValue2" min="1" style="display:none;" /></div>
+      </div>
+      <div class="sub" id="beModeHint"></div>
+    </div>
+    <div class="field">
+      <label>Content</label>
+      <select id="beContent">
+        <option value="">— leave unchanged —</option>
+        <option value="videos">Videos only (no Shorts)</option>
+        <option value="shorts">Shorts only</option>
+        <option value="both">Videos + Shorts</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Label</label>
+      <select id="beLabelMode">
+        <option value="">— leave unchanged —</option>
+        <option value="set">Set label to…</option>
+        <option value="clear">Clear label</option>
+      </select>
+      <input type="text" id="beLabel" placeholder="Label" style="display:none; margin-top:8px; font-family:'Inter',sans-serif;" />
+    </div>
+    <div class="field">
+      <label>Share of picks</label>
+      <select id="beShareMode">
+        <option value="">— leave unchanged —</option>
+        <option value="auto">Auto (equal share of what's left)</option>
+        <option value="each">Pin each entry at…</option>
+        <option value="total">Pin together at… (split evenly)</option>
+      </select>
+      <div class="add-row weight-row" id="beShareRow" style="display:none; margin:8px 0 0;">
+        <input type="range" id="beShareRange" min="0.1" max="100" step="0.1" value="1">
+        <span class="w-val" id="beShareVal" style="min-width:84px;"></span>
+      </div>
+      <div class="sub" id="beShareHint"></div>
+    </div>
+    <div class="field">
+      <label class="chk"><input type="checkbox" id="beResync"> Re-sync these entries after applying</label>
+      <div class="sub">Changing the indexing or content needs a re-sync to take effect. "Most popular" entries cost about 100 API quota units each to sync.</div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" id="beCancel">Cancel</button>
+      <button class="btn-primary" id="beApply">Apply</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="settingsModal">
+  <div class="modal" style="max-height:92vh; overflow-y:auto;">
+    <h3>Settings</h3>
+    <div class="field">
+      <label>YouTube Data API key</label>
+      <input type="password" id="apiKeyInput" placeholder="AIza..." />
+      <div class="sub">Free from <a href="https://console.cloud.google.com" target="_blank">Google Cloud Console</a> — enable "YouTube Data API v3", then create an API key under Credentials. Stored only in this browser.</div>
+    </div>
+    <div class="field">
+      <label>Treat videos shorter than (seconds) as Shorts</label>
+      <input type="number" id="thresholdInput" min="0" max="600" />
+      <div class="sub">YouTube's API has no official "is this a Short" flag, so this is a best guess based on length. Shorts can currently run up to 3 minutes (180s), so that's the default — lower it if it's excluding real videos you want.</div>
+    </div>
+    <div class="field">
+      <label>Default video count for new "fixed count" entries</label>
+      <input type="number" id="maxVidsInput" min="1" max="2000" step="10" />
+      <div class="sub">Just a prefill for the add-channel form when mode is "Fixed video count" — each entry can still be set to its own value.</div>
+    </div>
+    <div class="field">
+      <label>Auto-refresh entries older than (hours)</label>
+      <input type="number" id="autoResyncInput" min="0" max="168" step="1" />
+      <div class="sub">On launch, any entry not synced within this window gets quietly resynced in the background so new uploads show up without you clicking anything. Set to <code>0</code> to turn this off. Heads up: "Most popular" entries use a much more expensive API call to sync (about 100x the quota of the other two modes per sync), so auto-refreshing a lot of them frequently can burn through your daily quota fast.</div>
+    </div>
+    <div class="field">
+      <label>Sync settings across devices (GitHub)</label>
+      <div class="cloud-box">
+        <input type="password" id="ghTokenInput" placeholder="GitHub token (gist permission only)" autocomplete="off" />
+        <label class="chk" style="margin-top:10px;"><input type="checkbox" id="ghIncludeKey"> Also sync my YouTube API key</label>
+        <div class="sub">Off by default: your settings are saved in a Gist, which is unlisted but not locked — anyone who got its link could read a key stored there.</div>
+        <div class="sub" id="cloudStatusText" style="color:var(--text);"></div>
+        <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
+          <button class="mini-text" id="cloudSyncNow" type="button">Sync now</button>
+          <button class="mini-text" id="cloudDisconnect" type="button">Disconnect this device</button>
+        </div>
+      </div>
+      <div class="sub">Create the token at <a href="https://github.com/settings/tokens/new?scopes=gist&description=Random%20Reel%20sync" target="_blank" rel="noopener">github.com/settings/tokens</a> (a "classic" token with only the <b>gist</b> box ticked), then paste the same token on each device. Synced: your channel entries and their settings, these settings, and your custom feed choices. Not synced: indexed videos (each device builds its own).</div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" id="closeSettings">Cancel</button>
+      <button class="btn-primary" id="saveSettings">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="bulkModal">
+  <div class="modal" style="max-width:560px;">
+    <h3>Bulk add channels</h3>
+    <div class="field">
+      <label>One channel URL or @handle per line</label>
+      <textarea id="bulkInput" rows="8" style="width:100%; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px 11px; color:var(--text); font-size:12.5px; font-family:'Space Mono',monospace; resize:vertical;" placeholder="https://www.youtube.com/@channel1
+https://www.youtube.com/@channel2
+@channel3"></textarea>
+      <div class="sub">Stray text around a URL (markdown links, trailing <code>/videos</code> or <code>/shorts</code>, brackets) is fine — it just needs a recognizable channel URL or handle somewhere on the line. Each channel is looked up and synced one at a time, so a big list will take a little while — leave this open until it finishes.</div>
+    </div>
+    <div class="field">
+      <label>Indexing mode &amp; label for this batch</label>
+      <select id="bulkIndexModeInput" style="margin-bottom:8px;">
+        <option value="count">Fixed video count</option>
+        <option value="date">Days back from today</option>
+        <option value="popular">Most popular of last N days</option>
+      </select>
+      <div class="field-row">
+        <div><input id="bulkIndexValueInput" type="number" min="1" placeholder="300" /></div>
+        <div><input id="bulkIndexValue2Input" type="number" min="1" placeholder="7" style="display:none;" /></div>
+      </div>
+      <select id="bulkContentTypeInput" style="margin-top:8px;">
+          <option value="videos">Videos only (no Shorts)</option>
+          <option value="shorts">Shorts only</option>
+          <option value="both">Videos + Shorts</option>
+      </select>
+      <div class="add-row weight-row" style="margin-top:8px; margin-bottom:0;">
+        <label class="chk"><input type="checkbox" id="bulkPinInput"> Pin share (each)</label>
+        <input type="range" id="bulkWeightInput" min="0.1" max="100" step="0.1" value="2" disabled>
+        <span class="w-val" id="bulkWeightVal">auto</span>
+      </div>
+      <input id="bulkLabelInput" type="text" placeholder="Optional label applied to every entry in this batch" style="width:100%; margin-top:8px; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px 11px; color:var(--text); font-size:12.5px; font-family:'Inter',sans-serif;" />
+      <div class="sub">Applies to every channel added in this batch. If a channel is already on your list, this adds it again as a separate entry with these settings — run the batch twice with different settings if you want e.g. a "recent" and a "full" version of the same list.</div>
+    </div>
+    <div id="bulkProgress" style="max-height:220px; overflow-y:auto; display:flex; flex-direction:column; gap:5px; margin-bottom:14px; font-family:'Space Mono',monospace; font-size:12px;"></div>
+    <div class="modal-actions">
+      <button class="btn-secondary" id="closeBulk">Close</button>
+      <button class="btn-primary" id="bulkAddBtn">Add all</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="editModal">
+  <div class="modal">
+    <h3>Edit entry</h3>
+    <div class="field">
+      <label>Label</label>
+      <input type="text" id="editLabelInput" placeholder="Optional label" style="font-family:'Inter',sans-serif;" />
+    </div>
+    <div class="field">
+      <label>Indexing mode</label>
+      <select id="editModeInput">
+        <option value="count">Fixed video count</option>
+        <option value="date">Days back from today</option>
+        <option value="popular">Most popular of last N days</option>
+      </select>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label id="editValueLabel">Video count</label>
+        <input type="number" id="editValueInput" min="1" />
+      </div>
+      <div class="field" id="editValue2Wrap" style="display:none;">
+        <label>of last N days</label>
+        <input type="number" id="editValue2Input" min="1" />
+      </div>
+    </div>
+    <div class="field">
+      <label>Content</label>
+      <select id="editContentTypeInput">
+          <option value="videos">Videos only (no Shorts)</option>
+          <option value="shorts">Shorts only</option>
+          <option value="both">Videos + Shorts</option>
+      </select>
+      <div class="sub">"Shorts only" indexes and picks only Shorts (anything up to your Shorts length cutoff in Settings). Changing this needs a ↻ re-sync.</div>
+    </div>
+    <div class="field">
+      <label>Share of picks</label>
+      <div class="add-row weight-row" style="margin-bottom:0;">
+        <label class="chk"><input type="checkbox" id="editPinInput"> Pin share</label>
+        <input type="range" id="editWeightInput" min="0.1" max="100" step="0.1" value="5" disabled>
+        <span class="w-val" id="editWeightVal">auto</span>
+      </div>
+      <div class="sub">Auto: an equal slice of whatever pinned entries leave over. Pinned: this entry gets that % of all picks, no matter how many entries you add.</div>
+    </div>
+    <div class="field">
+      <div class="sub">Changing this doesn't re-sync automatically — hit the ↻ sync button on the entry afterward to reindex with the new setting.</div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" id="closeEdit">Cancel</button>
+      <button class="btn-primary" id="saveEdit">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="backupModal">
+  <div class="modal" style="max-width:600px;">
+    <h3>Backup / Restore</h3>
+    <div class="field">
+      <label>Backup text</label>
+      <textarea id="backupText" rows="10" style="width:100%; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px 11px; color:var(--text); font-size:11.5px; font-family:'Space Mono',monospace; resize:vertical;"></textarea>
+      <div class="sub">This box is pre-filled with your current channel list and settings — copy it somewhere safe (a plain text file works fine) before clearing your browser data. To restore later, paste your saved text back into this box and click Restore.<br><br>
+      <b>Your API key is never included</b> in this backup — you'll need to re-enter that separately in Settings afterward. Indexed videos aren't included either (that would make the text huge) — restored entries just come back empty and re-sync automatically the next time you have your API key set and reload the page, or you can hit ↻ on any entry to sync it right away.</div>
+    </div>
+    <div class="modal-actions" style="justify-content:space-between;">
+      <div style="display:flex; gap:10px;">
+        <button class="btn-secondary" id="refreshBackupBtn">↻ Refresh with current list</button>
+        <button class="btn-secondary" id="copyBackupBtn">⧉ Copy</button>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button class="btn-secondary" id="closeBackup">Close</button>
+        <button class="btn-primary" id="restoreBackupBtn">Restore from text above</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  const LS_KEY_API = 'rr_apiKey';
+  const LS_KEY_SETTINGS = 'rr_settings';
+  const LS_KEY_CHANNELS = 'rr_channels';
+
+  let state = {
+    apiKey: localStorage.getItem(LS_KEY_API) || '',
+    settings: Object.assign({ shortsThreshold: 180, maxVideosPerChannel: 300, autoResyncHours: 12 },
+      JSON.parse(localStorage.getItem(LS_KEY_SETTINGS) || '{}')),
+    channels: JSON.parse(localStorage.getItem(LS_KEY_CHANNELS) || '[]'),
+    feed: []
+  };
+
+  // Migrate any pre-existing entries so they don't break: give them an
+  // entryId, a channelId, and count-mode defaults if missing.
+  state.channels.forEach(ch => {
+    if(!ch.entryId) ch.entryId = genId();
+    if(!ch.channelId) ch.channelId = ch.id;
+    if(!ch.indexMode) ch.indexMode = 'count';
+    if(!ch.indexValue) ch.indexValue = state.settings.maxVideosPerChannel;
+    if(ch.label === undefined) ch.label = '';
+    if(ch.weightPct === undefined) ch.weightPct = null;
+    if(!ch.contentType) ch.contentType = 'videos';
+  });
+
+  function saveChannels(){ localStorage.setItem(LS_KEY_CHANNELS, JSON.stringify(state.channels)); cloudChanged(); }
+  function saveSettings(){ localStorage.setItem(LS_KEY_SETTINGS, JSON.stringify(state.settings)); cloudChanged(); }
+  function saveApiKey(){ localStorage.setItem(LS_KEY_API, state.apiKey); cloudChanged(); }
+
+  function genId(){ return 'e_' + Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+
+  const $ = (sel) => document.querySelector(sel);
+  const reel = $('#reel');
+  const chList = $('#chList');
+  const statusLine = $('#statusLine');
+  const selected = new Set(); // entryIds ticked in the list
+  let bulkSyncing = false;
+
+  const LS_KEY_CLOUD = 'rr_cloud';
+  const GIST_FILE = 'random-reel-sync.json';
+  let cloud = Object.assign({ token:'', gistId:'', includeKey:false, rev:null, sig:null, lastSyncAt:null },
+    (function(){ try{ return JSON.parse(localStorage.getItem(LS_KEY_CLOUD) || '{}'); }catch(e){ return {}; } })());
+  cloud.ready = false; cloud.busy = false; cloud.again = false; cloud.timer = null; cloud.error = '';
+
+  function toast(msg, isErr){
+    let host = document.getElementById('toastHost');
+    if(!host){
+      host = document.createElement('div');
+      host.id = 'toastHost';
+      document.body.appendChild(host);
+    }
+    const t = document.createElement('div');
+    t.className = 'toast' + (isErr ? ' err' : '');
+    t.textContent = msg;
+    host.appendChild(t);
+    setTimeout(() => t.remove(), 5200);
+  }
+
+  function setStatus(msg){ statusLine.textContent = msg || ''; }
+
+  // ---------- YouTube API helpers ----------
+
+  async function ytGet(path, params){
+    if(!state.apiKey){ throw new Error('Add your YouTube API key in Settings first.'); }
+    const url = new URL('https://www.googleapis.com/youtube/v3/' + path);
+    Object.entries(params).forEach(([k,v]) => url.searchParams.set(k, v));
+    url.searchParams.set('key', state.apiKey);
+    let res;
+    for(let attempt = 0; ; attempt++){
+    try{
+      res = await fetch(url.toString());
+      if((res.status === 429 || res.status >= 500) && attempt < 2){
+        await new Promise(r => setTimeout(r, 700 * (attempt + 1)));
+        continue;
+      }
+      break;
+    }catch(networkErr){
+      if(attempt < 2){ await new Promise(r => setTimeout(r, 700 * (attempt + 1))); continue; }
+      throw new Error('Request to YouTube never got a response. This usually means: (1) your API key has an HTTP referrer restriction that blocks local files — set it to "None" in Cloud Console, (2) an ad blocker/privacy extension is blocking googleapis.com, or (3) you\'re offline. Check your browser console (Ctrl+Shift+I or Ctrl+Shift+J) for the exact reason.');
+    }
+    }
+    let json;
+    try{
+      json = await res.json();
+    }catch(parseErr){
+      throw new Error('YouTube returned an unreadable response (HTTP ' + res.status + '). Try again in a minute — your API might not be fully enabled yet.');
+    }
+    if(!res.ok){
+      const reason = json && json.error && json.error.message ? json.error.message : ('HTTP ' + res.status);
+      throw new Error(reason);
+    }
+    return json;
+  }
+
+  function parseISODuration(iso){
+    if(!iso) return 0;
+    const m = iso.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
+    if(!m) return 0;
+    const h = parseInt(m[1]||0,10), min = parseInt(m[2]||0,10), s = parseInt(m[3]||0,10);
+    return h*3600 + min*60 + s;
+  }
+
+  function extractChannelRef(raw){
+    let s = raw.trim();
+    if(!s) return null;
+    let m;
+    if((m = s.match(/youtube\.com\/channel\/([A-Za-z0-9_-]+)/))) return { type:'id', value:m[1] };
+    if((m = s.match(/youtube\.com\/@([A-Za-z0-9_.-]+)/))) return { type:'handle', value:m[1] };
+    if((m = s.match(/youtube\.com\/c\/([A-Za-z0-9_-]+)/))) return { type:'custom', value:m[1] };
+    if((m = s.match(/youtube\.com\/user\/([A-Za-z0-9_-]+)/))) return { type:'username', value:m[1] };
+    if(s.startsWith('@')) return { type:'handle', value:s.slice(1) };
+    if(s.startsWith('UC') && s.length >= 20 && !s.includes(' ')) return { type:'id', value:s };
+    return { type:'handle', value:s };
+  }
+
+  // Resolves a URL/handle to the underlying channel's core info only.
+  async function resolveChannelInfo(raw){
+    const ref = extractChannelRef(raw);
+    if(!ref) throw new Error('Could not read that as a channel.');
+    let data;
+    if(ref.type === 'id'){
+      data = await ytGet('channels', { part:'snippet,contentDetails', id:ref.value });
+    } else if(ref.type === 'handle'){
+      data = await ytGet('channels', { part:'snippet,contentDetails', forHandle:ref.value });
+    } else if(ref.type === 'username'){
+      data = await ytGet('channels', { part:'snippet,contentDetails', forUsername:ref.value });
+    }
+    if((!data || !data.items || !data.items.length) && ref.type !== 'id'){
+      const s = await ytGet('search', { part:'snippet', q:ref.value, type:'channel', maxResults:1 });
+      if(s.items && s.items.length){
+        const cid = s.items[0].snippet.channelId;
+        data = await ytGet('channels', { part:'snippet,contentDetails', id:cid });
+      }
+    }
+    if(!data || !data.items || !data.items.length){
+      throw new Error('No channel found for "' + raw + '".');
+    }
+    const item = data.items[0];
+    return {
+      id: item.id,
+      title: item.snippet.title,
+      thumb: item.snippet.thumbnails && (item.snippet.thumbnails.default || {}).url,
+      uploadsPlaylistId: item.contentDetails.relatedPlaylists.uploads
+    };
+  }
+
+  // Builds a fresh, independent channel-list entry from resolved channel info.
+  function buildEntry(info, opts){
+    opts = opts || {};
+    const mode = (opts.indexMode === 'date' || opts.indexMode === 'popular') ? opts.indexMode : 'count';
+    return {
+      entryId: genId(),
+      channelId: info.id,
+      title: info.title,
+      thumb: info.thumb,
+      uploadsPlaylistId: info.uploadsPlaylistId,
+      label: opts.label || '',
+      weightPct: normalizeWeight(opts.weightPct),
+      contentType: normalizeContentType(opts.contentType),
+      indexMode: mode,
+      indexValue: Math.max(1, parseInt(opts.indexValue, 10) || defaultValueForMode(mode)),
+      indexValue2: mode === 'popular' ? Math.max(1, parseInt(opts.indexValue2, 10) || defaultValue2ForMode(mode)) : null,
+      videos: [],
+      shownIds: [],
+      syncedAt: null
+    };
+  }
+
+  // Dispatches to the right sync strategy based on entry.indexMode.
+  async function syncChannel(entry){
+    if(entry.indexMode === 'popular') return syncChannelPopular(entry);
+    return syncChannelByRecency(entry);
+  }
+
+  // ---------- Sync engine ----------
+  // Speed-ups over the old one-request-at-a-time version:
+  //  * identical requests made by several entries at once (duplicate entries of one channel) are sent once
+  //  * video lengths are looked up while the next page of uploads is already on its way
+  //  * a re-sync of an unchanged entry only fetches uploads newer than the last sync, then merges
+
+  const durCache = new Map();   // videoId -> seconds (null = unavailable). Lengths never change.
+  const reqCache = new Map();   // short-lived: shares in-flight/just-finished identical requests
+
+  function cachedRequest(key, make){
+    const hit = reqCache.get(key);
+    if(hit && Date.now() - hit.t < 60000) return hit.p;
+    const p = make();
+    reqCache.set(key, { t: Date.now(), p: p });
+    p.catch(() => { const cur = reqCache.get(key); if(cur && cur.p === p) reqCache.delete(key); });
+    return p;
+  }
+
+  function fetchPlaylistPage(playlistId, pageToken){
+    return cachedRequest('pl|' + playlistId + '|' + (pageToken || ''), () => ytGet('playlistItems', {
+      part:'snippet,contentDetails',
+      playlistId: playlistId,
+      maxResults: 50,
+      pageToken: pageToken || ''
+    }));
+  }
+
+  async function fetchDurations(ids){
+    const need = [...new Set(ids.filter(id => !durCache.has(id)))];
+    if(!need.length) return;
+    const resp = await cachedRequest('vd|' + need.join(','), () => ytGet('videos', { part:'contentDetails', id: need.join(',') }));
+    const found = new Set();
+    (resp.items || []).forEach(v => { durCache.set(v.id, parseISODuration(v.contentDetails.duration)); found.add(v.id); });
+    need.forEach(id => { if(!found.has(id)) durCache.set(id, null); });
+  }
+
+  // count mode: keep the newest `indexValue` uploads.
+  // date mode: keep uploads from the last `indexValue` days (uploads are newest-first, so stop at the first older one).
+  async function syncChannelByRecency(entry){
+    const mode = entry.indexMode;
+    const shortsOnly = entry.contentType === 'shorts';
+    const threshold = state.settings.shortsThreshold;
+    const cutoffMs = mode === 'date' ? (Date.now() - entry.indexValue * 24 * 3600 * 1000) : null;
+    const hardCap = 2000;  // safety valve so date mode on a very active channel can't run forever
+    const scanCap = 5000;  // safety valve: max uploads to look through
+    const maxIncrementalPages = 6;
+
+    // Incremental only when the entry's settings are unchanged since it was last synced.
+    const sig = [mode, entry.indexValue, entry.contentType || 'videos', shortsOnly ? threshold : ''].join('|');
+    const stopAtId = (entry.syncedAt && entry.syncSig === sig && entry.newestSeenId) ? entry.newestSeenId : null;
+    const incremental = !!stopAtId;
+
+    const vidOf = (it) => it.contentDetails.videoId;
+    const rows = [];
+    const pending = [];
+    let nextToken = '';
+    let exhausted = false, sawStop = false, sawCutoff = false;
+    let pages = 0;
+    let firstItemId = null;
+    let target = entry.indexValue;
+
+    async function fetchOne(){
+      const resp = await fetchPlaylistPage(entry.uploadsPlaylistId, nextToken);
+      pages++;
+      nextToken = resp.nextPageToken || '';
+      if(!nextToken) exhausted = true;
+      const items = (resp.items || []).filter(it =>
+        it.snippet && it.contentDetails && it.snippet.title !== 'Private video' && it.snippet.title !== 'Deleted video'
+      );
+      const taken = [];
+      for(const it of items){
+        const id = vidOf(it);
+        if(!firstItemId) firstItemId = id;
+        if(stopAtId && id === stopAtId){ sawStop = true; break; }
+        if(mode === 'date' && new Date(it.snippet.publishedAt).getTime() < cutoffMs){ sawCutoff = true; break; }
+        taken.push(it);
+        rows.push(it);
+      }
+      // only look up lengths for uploads we keep; this runs alongside the next page request
+      const durP = fetchDurations(taken.map(vidOf));
+      durP.catch(() => {});
+      pending.push(durP);
+      return durP;
+    }
+
+    const shortCount = () => rows.filter(it => {
+      const d = durCache.get(vidOf(it));
+      return d !== undefined && d !== null && d <= threshold;
+    }).length;
+
+    const enough = () => {
+      if(sawStop || sawCutoff || exhausted || rows.length >= scanCap) return true;
+      if(mode === 'count' && !shortsOnly) return rows.length >= target;
+      if(mode === 'count' && shortsOnly) return shortCount() >= target;
+      return false;
+    };
+
+    let fresh;
+    for(;;){
+      while(!enough()){
+        if(incremental && pages >= maxIncrementalPages){
+          // the upload we stopped at is gone (deleted or made private): redo this entry in full
+          entry.syncSig = null;
+          return syncChannelByRecency(entry);
+        }
+        const durP = await fetchOne();
+        if(mode === 'count' && shortsOnly) await durP;   // Shorts can only be counted once lengths are known
+      }
+      await Promise.all(pending);
+
+      fresh = [];
+      let scanned = 0;
+      for(const it of rows){
+        const id = vidOf(it);
+        const dur = durCache.get(id);
+        if(dur === undefined || dur === null) continue;   // unavailable
+        if(++scanned > scanCap) break;
+        if(shortsOnly && dur > threshold) continue;
+        fresh.push({
+          id: id,
+          title: it.snippet.title,
+          publishedAt: it.snippet.publishedAt,
+          thumb: (it.snippet.thumbnails && (it.snippet.thumbnails.medium || it.snippet.thumbnails.default) || {}).url,
+          durationSec: dur
+        });
+        if(fresh.length >= hardCap) break;
+      }
+
+      // a few unavailable uploads can leave a count-mode index short: pull more pages and re-check
+      if(!incremental && mode === 'count' && fresh.length < entry.indexValue && !exhausted && !sawStop && rows.length < scanCap){
+        target = rows.length + (entry.indexValue - fresh.length);
+        continue;
+      }
+      break;
+    }
+
+    let videos = fresh;
+    if(incremental){
+      const have = new Set(fresh.map(v => v.id));
+      videos = fresh.concat((entry.videos || []).filter(v => !have.has(v.id)));
+    }
+    if(mode === 'count') videos = videos.slice(0, entry.indexValue);
+    else videos = videos.filter(v => new Date(v.publishedAt).getTime() >= cutoffMs).slice(0, hardCap);
+
+    entry.videos = videos;
+    entry.newestSeenId = firstItemId || entry.newestSeenId || null;
+    entry.syncSig = sig;
+    entry.syncedAt = Date.now();
+  }
+
+  // popular mode: pull videos published within the last `indexValue2` days,
+  // ordered by view count via search.list, and keep the top `indexValue`.
+  // Note: search.list costs ~100 quota units per page, far more than the
+  // playlistItems calls the other two modes use.
+  async function syncChannelPopular(entry){
+    const days = entry.indexValue2;
+    const poolSize = entry.indexValue;
+    const shortsOnly = entry.contentType === 'shorts';
+    const publishedAfter = new Date(Date.now() - days * 24 * 3600 * 1000).toISOString();
+    // Shorts-only needs extra pages because many top results are filtered out afterwards.
+    const maxPages = shortsOnly ? 4 : Math.ceil(poolSize / 50) + 1;
+
+    const videos = [];
+    let pageToken = '';
+    let pages = 0;
+    while(videos.length < poolSize && pages < maxPages){
+      pages++;
+      const params = {
+        part: 'snippet',
+        channelId: entry.channelId,
+        type: 'video',
+        order: 'viewCount',
+        publishedAfter: publishedAfter,
+        maxResults: shortsOnly ? 50 : Math.min(50, poolSize - videos.length + 5),
+        pageToken: pageToken
+      };
+      if(shortsOnly) params.videoDuration = 'short'; // under 4 min; exact cutoff applied below
+      const resp = await ytGet('search', params);
+      const items = (resp.items || []).filter(it => it.id && it.id.videoId);
+      if(items.length){
+        const vresp = await ytGet('videos', { part:'contentDetails,statistics', id: items.map(it => it.id.videoId).join(',') });
+        const statsMap = {};
+        (vresp.items || []).forEach(v => {
+          statsMap[v.id] = {
+            durationSec: parseISODuration(v.contentDetails.duration),
+            viewCount: parseInt((v.statistics && v.statistics.viewCount) || 0, 10)
+          };
+        });
+        items.forEach(it => {
+          const stats = statsMap[it.id.videoId];
+          if(!stats) return; // video unavailable
+          if(shortsOnly && stats.durationSec > state.settings.shortsThreshold) return;
+          videos.push({
+            id: it.id.videoId,
+            title: it.snippet.title,
+            publishedAt: it.snippet.publishedAt,
+            thumb: (it.snippet.thumbnails && (it.snippet.thumbnails.medium || it.snippet.thumbnails.default) || {}).url,
+            durationSec: stats.durationSec,
+            viewCount: stats.viewCount
+          });
+        });
+      }
+      pageToken = resp.nextPageToken;
+      if(!pageToken) break;
+    }
+    videos.sort((a,b) => b.viewCount - a.viewCount);
+
+    entry.videos = videos.slice(0, poolSize);
+    entry.syncedAt = Date.now();
+  }
+
+  async function syncChannelSafe(entry){
+    if(entry._syncing) return;
+    entry._syncing = true;
+    try{
+      await syncChannel(entry);
+    } finally {
+      entry._syncing = false;
+    }
+  }
+
+  // ---------- Content type (videos / Shorts) ----------
+
+  function normalizeContentType(t){
+    return (t === 'shorts' || t === 'both') ? t : 'videos';
+  }
+  function isShort(v){
+    return v.durationSec <= state.settings.shortsThreshold;
+  }
+  // The videos an entry may actually pick from, given its content type.
+  function usableForEntry(ch){
+    const t = ch.contentType || 'videos';
+    if(t === 'both') return ch.videos;
+    if(t === 'shorts') return ch.videos.filter(isShort);
+    return ch.videos.filter(v => !isShort(v));
+  }
+
+  // ---------- Weighting ----------
+
+  function normalizeWeight(w){
+    const n = parseFloat(w);
+    if(!isFinite(n) || n <= 0) return null;
+    return Math.min(100, Math.max(0.1, n));
+  }
+
+  // Pinned entries get their % of all picks; auto entries split what's left equally.
+  // If nothing is auto and pins total under 100%, the leftover is a "blank" slice
+  // (skipped at pick time). If pins total over 100%, they're scaled down to fit.
+  function computeShares(entries){
+    const pinned = entries.filter(e => typeof e.weightPct === 'number');
+    const auto = entries.filter(e => typeof e.weightPct !== 'number');
+    const pinnedSum = pinned.reduce((a, e) => a + e.weightPct, 0);
+    const overflow = pinnedSum > 100;
+    const scale = overflow ? 100 / pinnedSum : 1;
+    const shares = {};
+    pinned.forEach(e => { shares[e.entryId] = e.weightPct * scale / 100; });
+    const remaining = Math.max(0, 100 - Math.min(100, pinnedSum)) / 100;
+    auto.forEach(e => { shares[e.entryId] = remaining / auto.length; });
+    return {
+      shares: shares,
+      blank: auto.length ? 0 : remaining,
+      overflow: overflow,
+      pinnedSum: pinnedSum,
+      autoCount: auto.length,
+      remaining: remaining
+    };
+  }
+
+  function fmtPct(p){
+    if(p > 0 && p < 0.1) return '<0.1%';
+    return (Math.round(p * 10) / 10) + '%';
+  }
+
+  function shareLabel(ch, info){
+    const s = (info.shares[ch.entryId] || 0) * 100;
+    if(typeof ch.weightPct === 'number'){
+      return 'pinned ' + fmtPct(ch.weightPct) + (info.overflow ? ' → ' + fmtPct(s) : '') + ' of picks';
+    }
+    return 'auto ≈ ' + fmtPct(s) + ' of picks';
+  }
+
+  function updateShareSummary(info){
+    const el = $('#shareSummary');
+    if(!state.channels.length){ el.textContent = ''; return; }
+    const parts = [];
+    if(info.pinnedSum > 0) parts.push('pinned ' + fmtPct(Math.min(100, info.pinnedSum)));
+    if(info.autoCount) parts.push(info.autoCount + ' auto share ' + fmtPct(info.remaining * 100));
+    if(info.blank > 0) parts.push('blank ' + fmtPct(info.blank * 100) + ' (skipped)');
+    let txt = parts.join(' · ');
+    if(info.overflow) txt += ' — pins add up to over 100%, so they\'re scaled down';
+    el.textContent = txt;
+  }
+
+  function bindWeightControl(pinSel, rangeSel, valSel){
+    const pin = $(pinSel), range = $(rangeSel), val = $(valSel);
+    const sync = () => {
+      range.disabled = !pin.checked;
+      val.textContent = pin.checked ? fmtPct(parseFloat(range.value)) : 'auto';
+    };
+    pin.addEventListener('change', sync);
+    range.addEventListener('input', sync);
+    sync();
+  }
+  function readWeight(pinSel, rangeSel){
+    return $(pinSel).checked ? normalizeWeight($(rangeSel).value) : null;
+  }
+  function setWeightControl(pinSel, rangeSel, w){
+    const pin = $(pinSel), range = $(rangeSel);
+    pin.checked = typeof w === 'number';
+    if(typeof w === 'number') range.value = w;
+    pin.dispatchEvent(new Event('change'));
+  }
+
+  // ---------- Channel management ----------
+
+  function modeLabel(entry){
+    const t = entry.contentType;
+    return baseModeLabel(entry) + (t === 'shorts' ? ' · shorts only' : (t === 'both' ? ' · videos+shorts' : ''));
+  }
+  function baseModeLabel(entry){
+    if(entry.indexMode === 'date') return 'last ' + entry.indexValue + 'd';
+    if(entry.indexMode === 'popular') return 'top ' + entry.indexValue + ' / ' + entry.indexValue2 + 'd';
+    return entry.indexValue + ' target';
+  }
+
+  function sortedChannelsForDisplay(){
+    return [...state.channels].sort((a, b) => {
+      const t = (a.title || '').localeCompare(b.title || '', undefined, { sensitivity: 'base' });
+      if(t !== 0) return t;
+      return (a.label || '').localeCompare(b.label || '', undefined, { sensitivity: 'base' });
+    });
+  }
+
+  function renderChannels(){
+    for(const id of [...selected]){ if(!state.channels.some(c => c.entryId === id)) selected.delete(id); }
+    chList.innerHTML = '';
+    $('#chEmptyNote').style.display = state.channels.length ? 'none' : 'block';
+    const shareInfo = computeShares(state.channels);
+    updateShareSummary(shareInfo);
+    renderCustomList();
+    sortedChannelsForDisplay().forEach(ch => {
+      const li = document.createElement('li');
+      const nonShort = usableForEntry(ch).length;
+      li.innerHTML = `
+        <input type="checkbox" class="sel-box" data-select="${ch.entryId}" title="Select this entry" ${selected.has(ch.entryId) ? 'checked' : ''}>
+        <img src="${ch.thumb || ''}" alt="">
+        <div class="ch-meta">
+          <div class="ch-name">${escapeHtml(ch.title)}${ch.label ? '<span class="label-pill">' + escapeHtml(ch.label) + '</span>' : ''}</div>
+          <div class="ch-mode">${modeLabel(ch)}</div>
+          <div class="ch-share">${shareLabel(ch, shareInfo)}</div>
+          <div class="ch-count">${ch.videos.length ? (nonShort + ' usable / ' + ch.videos.length + ' indexed') : 'not synced yet'}</div>
+        </div>
+        <div class="ch-actions">
+          <button class="mini-btn" title="Sync videos" data-sync="${ch.entryId}">↻</button>
+          <button class="mini-btn" title="Duplicate this entry" data-dup="${ch.entryId}">⧉</button>
+          <button class="mini-btn" title="Edit label / mode / amount" data-edit="${ch.entryId}">✎</button>
+          <button class="mini-btn danger" title="Remove entry" data-remove="${ch.entryId}">✕</button>
+        </div>
+      `;
+      chList.appendChild(li);
+    });
+    updateSelectionUI();
+  }
+
+  function escapeHtml(s){
+    const d = document.createElement('div');
+    d.textContent = s || '';
+    return d.innerHTML;
+  }
+
+  chList.addEventListener('click', async (e) => {
+    const syncId = e.target.getAttribute('data-sync');
+    const editId = e.target.getAttribute('data-edit');
+    const dupId = e.target.getAttribute('data-dup');
+    const removeId = e.target.getAttribute('data-remove');
+    if(syncId){
+      e.target.classList.add('spin');
+      try{
+        const ch = state.channels.find(c => c.entryId === syncId);
+        setStatus('Syncing ' + ch.title + (ch.label ? (' (' + ch.label + ')') : '') + '…');
+        await syncChannelSafe(ch);
+        saveChannels();
+        renderChannels();
+        setStatus('Synced ' + ch.title + ' — ' + ch.videos.length + ' videos indexed.');
+      }catch(err){
+        toast('Sync failed: ' + err.message, true);
+      }finally{
+        e.target.classList.remove('spin');
+      }
+    }
+    if(dupId){
+      duplicateEntry(dupId);
+    }
+    if(editId){
+      openEdit(editId);
+    }
+    if(removeId){
+      selected.delete(removeId);
+      state.channels = state.channels.filter(c => c.entryId !== removeId);
+      saveChannels();
+      renderChannels();
+    }
+  });
+
+  $('#addChannelBtn').addEventListener('click', addChannel);
+  $('#channelInput').addEventListener('keydown', (e) => { if(e.key === 'Enter') addChannel(); });
+
+  function defaultValueForMode(mode){
+    if(mode === 'date') return 30;
+    if(mode === 'popular') return 20;
+    return state.settings.maxVideosPerChannel;
+  }
+  function defaultValue2ForMode(mode){
+    return mode === 'popular' ? 7 : null;
+  }
+  function valueHintForMode(mode){
+    if(mode === 'date') return 'How many days back from today to include.';
+    if(mode === 'popular') return 'Left: pool size (top N by views). Right: window in days.';
+    return 'Number of most recent videos to index.';
+  }
+
+  function applyModeUI(mode, valueEl, value2El, hintEl){
+    valueEl.value = defaultValueForMode(mode);
+    if(mode === 'popular'){
+      value2El.style.display = '';
+      value2El.value = defaultValue2ForMode(mode);
+    } else {
+      value2El.style.display = 'none';
+    }
+    if(hintEl) hintEl.textContent = valueHintForMode(mode);
+  }
+
+  $('#indexModeInput').addEventListener('change', () => {
+    applyModeUI($('#indexModeInput').value, $('#indexValueInput'), $('#indexValue2Input'), $('#valueHint'));
+  });
+
+  async function addChannel(){
+    const input = $('#channelInput');
+    const raw = input.value.trim();
+    if(!raw) return;
+    if(!state.apiKey){ toast('Add your API key in Settings first.', true); openSettings(); return; }
+    const mode = $('#indexModeInput').value;
+    const value = $('#indexValueInput').value || defaultValueForMode(mode);
+    const value2 = $('#indexValue2Input').value || defaultValue2ForMode(mode);
+    const label = $('#labelInput').value.trim();
+    const weight = readWeight('#pinInput', '#weightInput');
+    const contentType = $('#contentTypeInput').value;
+    const btn = $('#addChannelBtn');
+    btn.disabled = true;
+    setStatus('Looking up channel…');
+    try{
+      const info = await resolveChannelInfo(raw);
+      const existingCount = state.channels.filter(c => c.channelId === info.id).length;
+      const entry = buildEntry(info, { indexMode: mode, indexValue: value, indexValue2: value2, label: label, weightPct: weight, contentType: contentType });
+      state.channels.push(entry);
+      saveChannels();
+      renderChannels();
+      setStatus((existingCount ? 'Added another entry for ' : 'Added ') + entry.title + '. Syncing its videos…');
+      await syncChannelSafe(entry);
+      saveChannels();
+      renderChannels();
+      setStatus('Synced ' + entry.title + ' — ' + entry.videos.length + ' videos indexed.');
+      if(existingCount){
+        toast('You now have ' + (existingCount + 1) + ' entries for ' + entry.title + '.');
+      }
+      input.value = '';
+      $('#labelInput').value = '';
+    }catch(err){
+      toast(err.message, true);
+      setStatus('');
+    }finally{
+      btn.disabled = false;
+    }
+  }
+
+  // ---------- Channel search ----------
+
+  function fmtSubs(n){
+    if(n === null || n === undefined) return 'subs hidden';
+    if(n >= 1000000) return (n/1000000).toFixed(1).replace(/\.0$/,'') + 'M subs';
+    if(n >= 1000) return (n/1000).toFixed(1).replace(/\.0$/,'') + 'K subs';
+    return n + ' subs';
+  }
+
+  async function searchChannels(query){
+    const resp = await ytGet('search', { part:'snippet', type:'channel', q:query, maxResults:8 });
+    const items = (resp.items || []).filter(it => it.snippet && (it.snippet.channelId || (it.id && it.id.channelId)));
+    const ids = items.map(it => it.snippet.channelId || it.id.channelId);
+    const subsMap = {};
+    if(ids.length){
+      const cresp = await ytGet('channels', { part:'statistics', id: ids.join(',') });
+      (cresp.items || []).forEach(c => {
+        const st = c.statistics || {};
+        subsMap[c.id] = st.hiddenSubscriberCount ? null : parseInt(st.subscriberCount || 0, 10);
+      });
+    }
+    return items.map((it, i) => ({
+      id: ids[i],
+      title: it.snippet.title,
+      thumb: (it.snippet.thumbnails && (it.snippet.thumbnails.default || {}).url) || '',
+      subs: subsMap[ids[i]] === undefined ? null : subsMap[ids[i]]
+    }));
+  }
+
+  function renderSearchResults(results){
+    const box = $('#searchResults');
+    box.innerHTML = '';
+    if(!results.length){
+      box.innerHTML = '<div class="empty-note">No channels found.</div>';
+      return;
+    }
+    results.forEach(r => {
+      const onList = state.channels.filter(c => c.channelId === r.id).length;
+      const row = document.createElement('div');
+      row.className = 'sr-item';
+      row.innerHTML = `
+        <img src="${r.thumb}" alt="">
+        <div class="sr-meta">
+          <div class="sr-name">${escapeHtml(r.title)}</div>
+          <div class="sr-sub">${fmtSubs(r.subs)}${onList ? ' · ' + onList + ' on list' : ''}</div>
+        </div>
+        <button class="mini-btn" title="Add to list" data-add-channel="${escapeHtml(r.id)}">+</button>
+      `;
+      box.appendChild(row);
+    });
+  }
+
+  async function runSearch(){
+    const q = $('#searchInput').value.trim();
+    if(!q) return;
+    if(!state.apiKey){ toast('Add your API key in Settings first.', true); openSettings(); return; }
+    const btn = $('#searchBtn');
+    btn.disabled = true;
+    setStatus('Searching for "' + q + '"…');
+    try{
+      renderSearchResults(await searchChannels(q));
+      setStatus('');
+    }catch(err){
+      toast(err.message, true);
+      setStatus('');
+    }finally{
+      btn.disabled = false;
+    }
+  }
+
+  async function addChannelById(channelId, btn){
+    const mode = $('#indexModeInput').value;
+    const value = $('#indexValueInput').value || defaultValueForMode(mode);
+    const value2 = $('#indexValue2Input').value || defaultValue2ForMode(mode);
+    const label = $('#labelInput').value.trim();
+    const weight = readWeight('#pinInput', '#weightInput');
+    const contentType = $('#contentTypeInput').value;
+    btn.disabled = true;
+    try{
+      const info = await resolveChannelInfo(channelId);
+      const existingCount = state.channels.filter(c => c.channelId === info.id).length;
+      const entry = buildEntry(info, { indexMode: mode, indexValue: value, indexValue2: value2, label: label, weightPct: weight, contentType: contentType });
+      state.channels.push(entry);
+      saveChannels();
+      renderChannels();
+      setStatus('Added ' + entry.title + '. Syncing its videos…');
+      await syncChannelSafe(entry);
+      saveChannels();
+      renderChannels();
+      setStatus('Synced ' + entry.title + ' — ' + entry.videos.length + ' videos indexed.');
+      toast(existingCount ? ('Added another entry for ' + entry.title + '.') : ('Added ' + entry.title + '.'));
+      btn.textContent = '✓';
+    }catch(err){
+      toast(err.message, true);
+      setStatus('');
+    }finally{
+      btn.disabled = false;
+    }
+  }
+
+  $('#searchBtn').addEventListener('click', runSearch);
+  $('#searchInput').addEventListener('keydown', (e) => { if(e.key === 'Enter') runSearch(); });
+  $('#searchResults').addEventListener('click', (e) => {
+    const id = e.target.getAttribute && e.target.getAttribute('data-add-channel');
+    if(id) addChannelById(id, e.target);
+  });
+
+  // ---------- Selection, sync all, bulk edit ----------
+
+  function updateSelectionUI(){
+    const n = selected.size, total = state.channels.length;
+    $('#selCount').textContent = n ? (n + ' of ' + total + ' selected') : (total + (total === 1 ? ' entry' : ' entries'));
+    const all = $('#selAll');
+    all.checked = total > 0 && n === total;
+    all.indeterminate = n > 0 && n < total;
+    $('#syncAllBtn').disabled = total === 0 || bulkSyncing;
+    $('#syncSelBtn').disabled = n === 0 || bulkSyncing;
+    $('#editBulkBtn').disabled = total === 0;
+  }
+
+  chList.addEventListener('change', (e) => {
+    const id = e.target.getAttribute && e.target.getAttribute('data-select');
+    if(!id) return;
+    if(e.target.checked) selected.add(id); else selected.delete(id);
+    updateSelectionUI();
+  });
+  $('#selAll').addEventListener('change', (e) => {
+    if(e.target.checked) state.channels.forEach(c => selected.add(c.entryId)); else selected.clear();
+    renderChannels();
+  });
+
+  const SYNC_CONCURRENCY = 4;   // entries synced at the same time
+  let persistTimer = null;
+  // Saving every entry's videos and redrawing the list after each one is slow with many entries.
+  function schedulePersist(){
+    if(persistTimer) return;
+    persistTimer = setTimeout(() => { persistTimer = null; saveChannels(); renderChannels(); }, 500);
+  }
+  function flushPersist(){
+    if(persistTimer){ clearTimeout(persistTimer); persistTimer = null; }
+    saveChannels();
+    renderChannels();
+  }
+
+  async function runPool(list, limit, worker, shouldStop){
+    let next = 0;
+    const runners = [];
+    for(let r = 0; r < Math.min(limit, list.length); r++){
+      runners.push((async () => {
+        while(next < list.length && !(shouldStop && shouldStop())){
+          const idx = next++;
+          await worker(list[idx], idx);
+        }
+      })());
+    }
+    await Promise.all(runners);
+  }
+
+  // The slow "most popular" entries go last so everything else finishes first.
+  function syncOrder(entries){
+    return entries.slice().sort((a, b) => (a.indexMode === 'popular' ? 1 : 0) - (b.indexMode === 'popular' ? 1 : 0));
+  }
+
+  async function runSyncEntries(entries){
+    if(bulkSyncing || !entries.length) return;
+    if(!state.apiKey){ toast('Add your API key in Settings first.', true); openSettings(); return; }
+    bulkSyncing = true;
+    updateSelectionUI();
+    let ok = 0, fail = 0, finished = 0, stoppedForQuota = false, lastErr = '';
+    const list = syncOrder(entries);
+    const t0 = Date.now();
+    setStatus('Syncing 0/' + list.length + '…');
+    await runPool(list, SYNC_CONCURRENCY, async (ch) => {
+      try{
+        await syncChannelSafe(ch);
+        ok++;
+        schedulePersist();
+      }catch(err){
+        fail++;
+        lastErr = err.message;
+        if(/quota/i.test(err.message)) stoppedForQuota = true;
+      }
+      finished++;
+      setStatus('Syncing ' + finished + '/' + list.length + ' — last: ' + ch.title + (ch.label ? ' (' + ch.label + ')' : ''));
+    }, () => stoppedForQuota);
+    flushPersist();
+    bulkSyncing = false;
+    updateSelectionUI();
+    const skipped = list.length - finished;
+    const secs = Math.max(1, Math.round((Date.now() - t0) / 1000));
+    let msg = 'Synced ' + ok + ' of ' + entries.length + ' entries in ' + secs + 's.';
+    if(fail) msg += ' ' + fail + ' failed.';
+    if(stoppedForQuota) msg += ' Stopped early — you\'ve hit your daily YouTube API quota (' + skipped + ' not attempted). It resets at midnight Pacific time.';
+    setStatus(msg);
+    toast(msg + (fail && !stoppedForQuota ? ' Last error: ' + lastErr : ''), fail > 0);
+  }
+
+  $('#syncAllBtn').addEventListener('click', () => runSyncEntries(state.channels.slice()));
+  $('#syncSelBtn').addEventListener('click', () => runSyncEntries(state.channels.filter(c => selected.has(c.entryId))));
+
+  // ----- bulk edit modal -----
+
+  let beShareValid = true;
+  let beOthersTxt = '';
+
+  function beScopeEntries(){
+    return $('#beScope').value === 'selected'
+      ? state.channels.filter(c => selected.has(c.entryId))
+      : state.channels.slice();
+  }
+
+  function beRefreshShareLabel(){
+    const mode = $('#beShareMode').value;
+    if((mode !== 'each' && mode !== 'total') || !beShareValid) return;
+    const n = beScopeEntries().length;
+    const v = parseFloat($('#beShareRange').value);
+    if(mode === 'each'){
+      $('#beShareVal').textContent = fmtPct(v) + ' each';
+      $('#beShareHint').textContent = n + ' × ' + fmtPct(v) + ' = ' + fmtPct(v * n) + ' of all picks. ' + beOthersTxt;
+    } else {
+      $('#beShareVal').textContent = fmtPct(v) + ' total';
+      $('#beShareHint').textContent = fmtPct(v) + ' split across ' + n + ' entries ≈ ' + fmtPct(v / n) + ' each. ' + beOthersTxt;
+    }
+  }
+
+  // Recomputes how much room there is for these entries so the slider can't go somewhere that doesn't add up.
+  function beUpdateShareUI(reset){
+    const mode = $('#beShareMode').value;
+    const row = $('#beShareRow'), hint = $('#beShareHint'), range = $('#beShareRange');
+    beShareValid = true;
+    if(mode !== 'each' && mode !== 'total'){
+      row.style.display = 'none';
+      hint.textContent = mode === 'auto' ? 'These entries will split whatever the other pinned entries leave over, equally.' : '';
+      return;
+    }
+    const ents = beScopeEntries();
+    const n = ents.length;
+    const ids = new Set(ents.map(e => e.entryId));
+    const others = state.channels
+      .filter(c => !ids.has(c.entryId) && typeof c.weightPct === 'number')
+      .reduce((a, c) => a + c.weightPct, 0);
+    const room = Math.max(0, 100 - others);
+    const floor1 = (x) => Math.floor(x * 10 + 1e-9) / 10;
+    const ceil1 = (x) => Math.ceil(x * 10 - 1e-9) / 10;
+    const minV = mode === 'each' ? 0.1 : Math.max(0.1, ceil1(0.1 * n));
+    const maxV = mode === 'each' ? floor1(room / Math.max(1, n)) : floor1(room);
+    beOthersTxt = others > 0
+      ? 'Entries you aren\'t editing are already pinned at ' + fmtPct(Math.min(100, others)) + ', leaving ' + fmtPct(room) + '.'
+      : '';
+    if(n === 0 || maxV < minV){
+      row.style.display = 'none';
+      beShareValid = false;
+      hint.textContent = (n === 0 ? 'No entries in scope. ' : '') +
+        (n && mode === 'each'
+          ? n + ' entries can\'t each get at least 0.1% of picks with what\'s left. Try "Pin together", Auto, or edit fewer entries. '
+          : (n ? 'Not enough room left to pin ' + n + ' entries (each needs at least 0.1%). ' : '')) + beOthersTxt;
+      return;
+    }
+    row.style.display = '';
+    range.min = minV;
+    range.max = maxV;
+    if(reset){
+      const want = mode === 'each' ? 1 : 10;
+      range.value = Math.min(maxV, Math.max(minV, want));
+    }
+    beRefreshShareLabel();
+  }
+
+  function openBulkEdit(){
+    const total = state.channels.length;
+    if(!total){ toast('No entries to edit yet.', true); return; }
+    const scope = $('#beScope');
+    scope.innerHTML = '';
+    if(selected.size){
+      const o = document.createElement('option');
+      o.value = 'selected';
+      o.textContent = 'Selected entries (' + selected.size + ')';
+      scope.appendChild(o);
+    }
+    const oa = document.createElement('option');
+    oa.value = 'all';
+    oa.textContent = 'All entries (' + total + ')';
+    scope.appendChild(oa);
+    scope.value = selected.size ? 'selected' : 'all';
+    $('#beMode').value = '';
+    $('#beValueRow').style.display = 'none';
+    $('#beModeHint').textContent = '';
+    $('#beContent').value = '';
+    $('#beLabelMode').value = '';
+    $('#beLabel').value = '';
+    $('#beLabel').style.display = 'none';
+    $('#beShareMode').value = '';
+    $('#beResync').checked = false;
+    beUpdateShareUI(true);
+    $('#bulkEditModal').classList.add('open');
+  }
+  function closeBulkEdit(){ $('#bulkEditModal').classList.remove('open'); }
+
+  $('#editBulkBtn').addEventListener('click', openBulkEdit);
+  $('#beCancel').addEventListener('click', closeBulkEdit);
+  $('#bulkEditModal').addEventListener('click', (e) => { if(e.target.id === 'bulkEditModal') closeBulkEdit(); });
+  $('#beScope').addEventListener('change', () => beUpdateShareUI(false));
+  $('#beShareMode').addEventListener('change', () => beUpdateShareUI(true));
+  $('#beShareRange').addEventListener('input', beRefreshShareLabel);
+  $('#beLabelMode').addEventListener('change', () => {
+    $('#beLabel').style.display = $('#beLabelMode').value === 'set' ? '' : 'none';
+  });
+  $('#beMode').addEventListener('change', () => {
+    const m = $('#beMode').value;
+    if(!m){
+      $('#beValueRow').style.display = 'none';
+      $('#beModeHint').textContent = '';
+      return;
+    }
+    $('#beValueRow').style.display = '';
+    applyModeUI(m, $('#beValue'), $('#beValue2'), $('#beModeHint'));
+    if(m === 'popular'){
+      $('#beModeHint').textContent += ' Syncing "most popular" entries uses ~100 API quota units each.';
+    }
+  });
+
+  $('#beApply').addEventListener('click', () => {
+    const ents = beScopeEntries();
+    if(!ents.length){ toast('No entries to edit.', true); return; }
+    const mode = $('#beMode').value;
+    const content = $('#beContent').value;
+    const labelMode = $('#beLabelMode').value;
+    const shareMode = $('#beShareMode').value;
+    if((shareMode === 'each' || shareMode === 'total') && !beShareValid){
+      toast('That share setting doesn\'t fit — see the note under it.', true);
+      return;
+    }
+    if(!mode && !content && !labelMode && !shareMode){
+      toast('Nothing to change — pick at least one setting.', true);
+      return;
+    }
+    let v1 = null, v2 = null;
+    if(mode){
+      v1 = Math.max(1, parseInt($('#beValue').value, 10) || defaultValueForMode(mode));
+      v2 = mode === 'popular' ? Math.max(1, parseInt($('#beValue2').value, 10) || defaultValue2ForMode(mode)) : null;
+    }
+    let perEntry = null;
+    if(shareMode === 'each') perEntry = parseFloat($('#beShareRange').value);
+    else if(shareMode === 'total') perEntry = Math.floor(parseFloat($('#beShareRange').value) / ents.length * 1000) / 1000;
+    const newLabel = $('#beLabel').value.trim();
+
+    ents.forEach(ch => {
+      if(mode){ ch.indexMode = mode; ch.indexValue = v1; ch.indexValue2 = v2; }
+      if(content) ch.contentType = normalizeContentType(content);
+      if(labelMode === 'set') ch.label = newLabel;
+      else if(labelMode === 'clear') ch.label = '';
+      if(shareMode === 'auto') ch.weightPct = null;
+      else if(perEntry !== null) ch.weightPct = normalizeWeight(perEntry);
+    });
+    saveChannels();
+    renderChannels();
+    closeBulkEdit();
+    const needsSync = !!(mode || content);
+    toast('Updated ' + ents.length + (ents.length === 1 ? ' entry.' : ' entries.') +
+      (needsSync && !$('#beResync').checked ? ' Re-sync them (↻ Sync all / ↻ Selected) to apply the new indexing.' : ''));
+    if($('#beResync').checked) runSyncEntries(ents);
+  });
+
+  // ---------- Bulk add ----------
+
+  function openBulk(){
+    $('#bulkModal').classList.add('open');
+    $('#bulkProgress').innerHTML = '';
+    applyModeUI($('#bulkIndexModeInput').value, $('#bulkIndexValueInput'), $('#bulkIndexValue2Input'), null);
+  }
+  function closeBulk(){ $('#bulkModal').classList.remove('open'); }
+  $('#openBulk').addEventListener('click', openBulk);
+  $('#closeBulk').addEventListener('click', closeBulk);
+  $('#bulkModal').addEventListener('click', (e) => { if(e.target.id === 'bulkModal') closeBulk(); });
+  $('#bulkIndexModeInput').addEventListener('change', () => {
+    applyModeUI($('#bulkIndexModeInput').value, $('#bulkIndexValueInput'), $('#bulkIndexValue2Input'), null);
+  });
+
+  function bulkLog(text, kind){
+    const row = document.createElement('div');
+    row.textContent = text;
+    row.style.color = kind === 'err' ? 'var(--red)' : kind === 'ok' ? 'var(--teal)' : 'var(--muted)';
+    $('#bulkProgress').appendChild(row);
+    $('#bulkProgress').scrollTop = $('#bulkProgress').scrollHeight;
+    return row;
+  }
+
+  $('#bulkAddBtn').addEventListener('click', async () => {
+    if(!state.apiKey){ toast('Add your API key in Settings first.', true); closeBulk(); openSettings(); return; }
+    const raw = $('#bulkInput').value;
+    const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
+    if(!lines.length) return;
+    const mode = $('#bulkIndexModeInput').value;
+    const value = $('#bulkIndexValueInput').value || defaultValueForMode(mode);
+    const value2 = $('#bulkIndexValue2Input').value || defaultValue2ForMode(mode);
+    const label = $('#bulkLabelInput').value.trim();
+    const weight = readWeight('#bulkPinInput', '#bulkWeightInput');
+    const contentType = $('#bulkContentTypeInput').value;
+    const btn = $('#bulkAddBtn');
+    btn.disabled = true;
+    $('#bulkProgress').innerHTML = '';
+    let added = 0, failed = 0;
+    for(const line of lines){
+      const row = bulkLog('⏳ ' + line);
+      try{
+        const info = await resolveChannelInfo(line);
+        const existingCount = state.channels.filter(c => c.channelId === info.id).length;
+        const entry = buildEntry(info, { indexMode: mode, indexValue: value, indexValue2: value2, label: label, weightPct: weight, contentType: contentType });
+        state.channels.push(entry);
+        saveChannels();
+        renderChannels();
+        row.textContent = '⏳ syncing videos — ' + entry.title + (existingCount ? (' (entry #' + (existingCount + 1) + ')') : '');
+        await syncChannelSafe(entry);
+        saveChannels();
+        renderChannels();
+        row.textContent = '✓ ' + entry.title + ' — ' + entry.videos.length + ' videos indexed';
+        row.style.color = 'var(--teal)';
+        added++;
+      }catch(err){
+        row.textContent = '✕ ' + line + ' — ' + err.message;
+        row.style.color = 'var(--red)';
+        failed++;
+      }
+    }
+    btn.disabled = false;
+    setStatus(`Bulk add finished — ${added} added, ${failed} failed.`);
+    $('#bulkInput').value = '';
+  });
+
+  // ---------- Edit entry ----------
+
+  let editingId = null;
+
+  function openEdit(entryId){
+    const ch = state.channels.find(c => c.entryId === entryId);
+    if(!ch) return;
+    editingId = entryId;
+    $('#editLabelInput').value = ch.label || '';
+    $('#editModeInput').value = ch.indexMode;
+    $('#editValueInput').value = ch.indexValue;
+    $('#editValue2Input').value = ch.indexValue2 || defaultValue2ForMode('popular');
+    updateEditValueUI(ch.indexMode);
+    setWeightControl('#editPinInput', '#editWeightInput', ch.weightPct);
+    $('#editContentTypeInput').value = ch.contentType || 'videos';
+    $('#editModal').classList.add('open');
+  }
+  function closeEdit(){ $('#editModal').classList.remove('open'); editingId = null; }
+  function updateEditValueUI(mode){
+    $('#editValueLabel').textContent = mode === 'date' ? 'Days back' : (mode === 'popular' ? 'Pool size (top N)' : 'Video count');
+    $('#editValue2Wrap').style.display = mode === 'popular' ? '' : 'none';
+  }
+  $('#closeEdit').addEventListener('click', closeEdit);
+  $('#editModal').addEventListener('click', (e) => { if(e.target.id === 'editModal') closeEdit(); });
+  $('#editModeInput').addEventListener('change', () => updateEditValueUI($('#editModeInput').value));
+
+  $('#saveEdit').addEventListener('click', () => {
+    if(!editingId) return;
+    const ch = state.channels.find(c => c.entryId === editingId);
+    if(!ch){ closeEdit(); return; }
+    const newMode = $('#editModeInput').value;
+    const newValue = Math.max(1, parseInt($('#editValueInput').value, 10) || defaultValueForMode(newMode));
+    const newValue2 = newMode === 'popular' ? Math.max(1, parseInt($('#editValue2Input').value, 10) || defaultValue2ForMode(newMode)) : null;
+    const newType = normalizeContentType($('#editContentTypeInput').value);
+    const changed = (newMode !== ch.indexMode) || (newValue !== ch.indexValue) || (newValue2 !== ch.indexValue2) || (newType !== (ch.contentType || 'videos'));
+    ch.label = $('#editLabelInput').value.trim();
+    ch.indexMode = newMode;
+    ch.indexValue = newValue;
+    ch.indexValue2 = newValue2;
+    ch.weightPct = readWeight('#editPinInput', '#editWeightInput');
+    ch.contentType = newType;
+    saveChannels();
+    renderChannels();
+    closeEdit();
+    if(changed){
+      toast('Updated ' + ch.title + ' — click ↻ to reindex with the new setting.');
+    }
+  });
+
+  // ---------- Backup / Restore ----------
+
+  function buildBackup(){
+    return {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      settings: {
+        shortsThreshold: state.settings.shortsThreshold,
+        maxVideosPerChannel: state.settings.maxVideosPerChannel,
+        autoResyncHours: state.settings.autoResyncHours
+      },
+      channels: state.channels.map(ch => ({
+        entryId: ch.entryId,
+        channelId: ch.channelId,
+        title: ch.title,
+        thumb: ch.thumb,
+        uploadsPlaylistId: ch.uploadsPlaylistId,
+        label: ch.label,
+        indexMode: ch.indexMode,
+        indexValue: ch.indexValue,
+        indexValue2: ch.indexValue2,
+        weightPct: ch.weightPct,
+        contentType: ch.contentType || 'videos'
+      }))
+    };
+  }
+
+  function applyBackup(obj){
+    if(!obj || !Array.isArray(obj.channels)){
+      throw new Error('That doesn\'t look like a valid backup — expected JSON with a "channels" array.');
+    }
+    const restored = obj.channels
+      .filter(c => c && c.channelId && c.uploadsPlaylistId)
+      .map(c => {
+        const mode = (c.indexMode === 'date' || c.indexMode === 'popular') ? c.indexMode : 'count';
+        return {
+          entryId: c.entryId || genId(),
+          channelId: c.channelId,
+          title: c.title || 'Unknown channel',
+          thumb: c.thumb || '',
+          uploadsPlaylistId: c.uploadsPlaylistId,
+          label: c.label || '',
+          indexMode: mode,
+          indexValue: Math.max(1, parseInt(c.indexValue, 10) || defaultValueForMode(mode)),
+          indexValue2: mode === 'popular' ? Math.max(1, parseInt(c.indexValue2, 10) || defaultValue2ForMode(mode)) : null,
+          weightPct: normalizeWeight(c.weightPct),
+          contentType: normalizeContentType(c.contentType),
+          videos: [],
+          shownIds: [],
+          syncedAt: null
+        };
+      });
+    if(!restored.length){
+      throw new Error('No usable channel entries found in that backup.');
+    }
+    state.channels = restored;
+    if(obj.settings){
+      if(typeof obj.settings.shortsThreshold === 'number') state.settings.shortsThreshold = obj.settings.shortsThreshold;
+      if(typeof obj.settings.maxVideosPerChannel === 'number') state.settings.maxVideosPerChannel = obj.settings.maxVideosPerChannel;
+      if(typeof obj.settings.autoResyncHours === 'number') state.settings.autoResyncHours = obj.settings.autoResyncHours;
+    }
+    saveChannels();
+    saveSettings();
+  }
+
+  function openBackupModal(){
+    $('#backupText').value = JSON.stringify(buildBackup(), null, 2);
+    $('#backupModal').classList.add('open');
+  }
+  function closeBackupModal(){ $('#backupModal').classList.remove('open'); }
+  $('#openBackup').addEventListener('click', openBackupModal);
+  $('#closeBackup').addEventListener('click', closeBackupModal);
+  $('#backupModal').addEventListener('click', (e) => { if(e.target.id === 'backupModal') closeBackupModal(); });
+
+  $('#refreshBackupBtn').addEventListener('click', () => {
+    $('#backupText').value = JSON.stringify(buildBackup(), null, 2);
+    toast('Refreshed with your current channel list.');
+  });
+
+  $('#copyBackupBtn').addEventListener('click', async () => {
+    try{
+      await navigator.clipboard.writeText($('#backupText').value);
+      toast('Copied to clipboard.');
+    }catch(err){
+      $('#backupText').select();
+      toast('Could not copy automatically — text is selected, try Ctrl+C.', true);
+    }
+  });
+
+  $('#restoreBackupBtn').addEventListener('click', () => {
+    const raw = $('#backupText').value.trim();
+    if(!raw){ toast('Paste your backup text into the box first.', true); return; }
+    let obj;
+    try{
+      obj = JSON.parse(raw);
+    }catch(err){
+      toast('That text isn\'t valid JSON — make sure you pasted the whole backup.', true);
+      return;
+    }
+    const incomingCount = Array.isArray(obj.channels) ? obj.channels.length : 0;
+    const ok = confirm('This replaces your current channel list (' + state.channels.length + ' entries) with ' + incomingCount + ' entries from this backup. This can\'t be undone. Continue?');
+    if(!ok) return;
+    try{
+      applyBackup(obj);
+      state.feed = [];
+      renderChannels();
+      renderEmptyState();
+      closeBackupModal();
+      toast('Restored ' + state.channels.length + ' entries. Re-add your API key in Settings if needed, then sync to pull videos back in.');
+    }catch(err){
+      toast(err.message, true);
+    }
+  });
+
+  // ---------- Duplicate an entry ----------
+
+  function duplicateEntry(entryId){
+    const src = state.channels.find(c => c.entryId === entryId);
+    if(!src) return;
+    const copy = JSON.parse(JSON.stringify(src));
+    delete copy._syncing;
+    copy.entryId = genId();
+    copy.shownIds = [];
+    copy.label = src.label ? src.label + ' copy' : 'copy';
+    const hadPin = typeof src.weightPct === 'number';
+    copy.weightPct = null; // a second pinned copy would silently double the pinned share
+    state.channels.push(copy);
+    saveChannels();
+    renderChannels();
+    toast('Duplicated ' + src.title + ' (labelled "' + copy.label + '"' + (hadPin ? ', share set to Auto' : '') + '). Use ✎ to change the copy\'s settings.');
+  }
+
+  // ---------- Custom feed section ----------
+  // Pick any number of entries; shuffle draws only from those.
+
+  const LS_KEY_CUSTOM = 'rr_customChosen';
+  const LS_KEY_CUSTOM_W = 'rr_customWeighted';
+  let customChosen = new Set();
+  try{ customChosen = new Set(JSON.parse(localStorage.getItem(LS_KEY_CUSTOM) || '[]')); }catch(err){ customChosen = new Set(); }
+  let customFilter = '';
+  let customCount = 0;
+  let currentTab = 'mixed';
+  const customShown = {}; // entryId -> video ids already shown this cycle
+
+  $('#customWeighted').checked = localStorage.getItem(LS_KEY_CUSTOM_W) !== '0';
+  $('#customWeighted').addEventListener('change', () => {
+    localStorage.setItem(LS_KEY_CUSTOM_W, $('#customWeighted').checked ? '1' : '0');
+    cloudChanged();
+  });
+
+  function saveCustom(){ localStorage.setItem(LS_KEY_CUSTOM, JSON.stringify([...customChosen])); cloudChanged(); }
+
+  function showTab(which){
+    const custom = which === 'custom';
+    currentTab = custom ? 'custom' : 'mixed';
+    $('#mixedSection').style.display = custom ? 'none' : '';
+    $('#customSection').style.display = custom ? '' : 'none';
+    $('#tabMixed').classList.toggle('active', !custom);
+    $('#tabCustom').classList.toggle('active', custom);
+  }
+  $('#tabMixed').addEventListener('click', () => showTab('mixed'));
+  $('#tabCustom').addEventListener('click', () => showTab('custom'));
+
+  function customVisibleEntries(){
+    const q = customFilter.trim().toLowerCase();
+    const list = sortedChannelsForDisplay();
+    return q ? list.filter(c => (c.title + ' ' + (c.label || '')).toLowerCase().includes(q)) : list;
+  }
+
+  function customPool(){
+    return state.channels.filter(c => customChosen.has(c.entryId) && usableForEntry(c).length > 0);
+  }
+
+  function renderCustomEmpty(){
+    $('#customReel').innerHTML = `<div class="empty-reel">
+      <div class="big">Reel's empty</div>
+      Choose some channels above, then hit Shuffle next.
+    </div>`;
+    syncBottomBars();
+  }
+
+  function updateCustomInfo(){
+    const chosen = state.channels.filter(c => customChosen.has(c.entryId));
+    if(!chosen.length){ $('#customInfo').textContent = 'none chosen yet'; return; }
+    const usable = chosen.reduce((a, c) => a + usableForEntry(c).length, 0);
+    const empty = chosen.filter(c => usableForEntry(c).length === 0).length;
+    $('#customInfo').textContent = chosen.length + ' chosen · ' + usable + ' usable videos' +
+      (empty ? ' · ' + empty + ' with none yet (sync them)' : '');
+  }
+
+  function renderCustomList(){
+    // forget chosen entries that no longer exist
+    let pruned = false;
+    for(const id of [...customChosen]){
+      if(!state.channels.some(c => c.entryId === id)){ customChosen.delete(id); pruned = true; }
+    }
+    if(pruned) saveCustom();
+
+    const box = $('#customList');
+    const scroll = box.scrollTop;
+    box.innerHTML = '';
+    const visible = customVisibleEntries();
+    if(!state.channels.length){
+      box.innerHTML = '<div class="empty-note">No channels yet — add some in the sidebar.</div>';
+    } else if(!visible.length){
+      box.innerHTML = '<div class="empty-note">No entries match that filter.</div>';
+    } else {
+      visible.forEach(ch => {
+        const row = document.createElement('label');
+        row.className = 'cf-item';
+        row.innerHTML = `
+          <input type="checkbox" data-custom="${ch.entryId}" ${customChosen.has(ch.entryId) ? 'checked' : ''}>
+          <img src="${ch.thumb || ''}" alt="">
+          <div class="cf-meta">
+            <div class="cf-name">${escapeHtml(ch.title)}${ch.label ? '<span class="label-pill">' + escapeHtml(ch.label) + '</span>' : ''}</div>
+            <div class="cf-sub">${escapeHtml(modeLabel(ch))} · ${usableForEntry(ch).length} usable</div>
+          </div>`;
+        box.appendChild(row);
+      });
+    }
+    box.scrollTop = scroll;
+    updateCustomInfo();
+  }
+
+  $('#customList').addEventListener('change', (e) => {
+    const id = e.target.getAttribute && e.target.getAttribute('data-custom');
+    if(!id) return;
+    if(e.target.checked) customChosen.add(id); else customChosen.delete(id);
+    saveCustom();
+    updateCustomInfo();
+  });
+  $('#customFilter').addEventListener('input', () => {
+    customFilter = $('#customFilter').value;
+    renderCustomList();
+  });
+  $('#customSelectAll').addEventListener('click', () => {
+    customVisibleEntries().forEach(c => customChosen.add(c.entryId));
+    saveCustom();
+    renderCustomList();
+  });
+  $('#customDeselectAll').addEventListener('click', () => {
+    customVisibleEntries().forEach(c => customChosen.delete(c.entryId));
+    saveCustom();
+    renderCustomList();
+  });
+  $('#customFromSidebar').addEventListener('click', () => {
+    if(!selected.size){ toast('Tick some entries in the sidebar list first.', true); return; }
+    customChosen = new Set(selected);
+    saveCustom();
+    renderCustomList();
+  });
+
+  // Picks an entry from the pool (weighted by pinned shares, or equally), then a video from it.
+  function pickCustom(pool){
+    const ch = $('#customWeighted').checked
+      ? pickEntryWeighted(pool)
+      : pool[Math.floor(Math.random() * pool.length)];
+    const usable = usableForEntry(ch);
+    let seen = customShown[ch.entryId] || (customShown[ch.entryId] = []);
+    let candidates = usable.filter(v => !seen.includes(v.id));
+    if(!candidates.length){
+      customShown[ch.entryId] = seen = [];
+      candidates = usable;
+    }
+    const video = candidates[Math.floor(Math.random() * candidates.length)];
+    seen.push(video.id);
+    return { channel: ch, video: video };
+  }
+
+  function customShuffle(n, where){
+    if(!customChosen.size){ toast('Choose at least one channel first.', true); return; }
+    const pool = customPool();
+    if(!pool.length){
+      toast('None of the chosen entries have indexed videos yet — sync them first (↻ in the list).', true);
+      return;
+    }
+    const reelEl = $('#customReel');
+    const empty = reelEl.querySelector('.empty-reel');
+    if(empty) empty.remove();
+    let first = null;
+    for(let i = 0; i < n; i++){
+      const e = pickCustom(pool);
+      customCount++;
+      const card = renderCard(e, customCount);
+      placeCard(reelEl, card, where);
+      if(!first) first = card;
+    }
+    syncBottomBars();
+    if(where === 'bottom') scrollToCard(first);
+  }
+
+  function clearCustomFeed(){ customCount = 0; renderCustomEmpty(); }
+
+  $('#customShuffleBtn').addEventListener('click', () => customShuffle(1));
+  $('#customShuffle5Btn').addEventListener('click', () => customShuffle(5));
+  $('#customShuffle100Btn').addEventListener('click', () => customShuffle(100));
+  $('#customClearBtn').addEventListener('click', clearCustomFeed);
+
+  $('#customShuffleBtnB').addEventListener('click', () => customShuffle(1, 'bottom'));
+  $('#customShuffle5BtnB').addEventListener('click', () => customShuffle(5, 'bottom'));
+  $('#customShuffle100BtnB').addEventListener('click', () => customShuffle(100, 'bottom'));
+  $('#customWatchBtnB').addEventListener('click', () => startWatchSession('custom'));
+  $('#customClearBtnB').addEventListener('click', clearCustomFeed);
+  $('#toMixedBtnB').addEventListener('click', () => { showTab('mixed'); window.scrollTo(0, 0); });
+
+  // ---------- Watch mode ----------
+  // Each video opens in one reused YouTube tab; the overlay is just a big Next button.
+  // "source" is 'mixed' (weighted pick across all entries) or 'custom' (the entries chosen in the Custom feed).
+
+  const YT_TAB_NAME = 'randomreel_youtube';
+  const player = { open:false, history:[], idx:-1, source:'mixed' };
+
+  function drawFromSource(source){
+    if(source === 'mixed'){
+      if(!eligibleChannels().length){
+        toast(state.channels.length ? 'None of your channels have indexed videos yet — try Sync.' : 'Add a channel first.', true);
+        return null;
+      }
+      const e = pickOne();
+      if(!e) return null;
+      state.feed.push(e);
+      const empty = reel.querySelector('.empty-reel');
+      if(empty) empty.remove();
+      reel.prepend(renderCard(e, state.feed.length));
+      syncBottomBars();
+      return e;
+    }
+    // custom feed
+    if(!customChosen.size){ toast('Choose at least one channel in the Custom feed first.', true); return null; }
+    const pool = customPool();
+    if(!pool.length){
+      toast('None of the chosen entries have indexed videos yet — sync them first (↻ in the list).', true);
+      return null;
+    }
+    const e = pickCustom(pool);
+    customCount++;
+    const cReel = $('#customReel');
+    const cEmpty = cReel.querySelector('.empty-reel');
+    if(cEmpty) cEmpty.remove();
+    cReel.prepend(renderCard(e, customCount));
+    syncBottomBars();
+    return e;
+  }
+
+  // Navigates one named tab/window to the video (reusing it each time). Must be called
+  // straight from a click or key press, otherwise the browser's popup blocker steps in.
+  function openInYoutubeTab(videoId){
+    const url = 'https://www.youtube.com/watch?v=' + encodeURIComponent(videoId);
+    let w = null;
+    try{ w = window.open('', YT_TAB_NAME); }catch(err){ w = null; }
+    if(!w) return false;
+    try{ w.opener = null; }catch(err){ /* already on youtube.com (cross-origin) — fine */ }
+    try{
+      w.location.href = url;
+      w.focus();
+    }catch(err){
+      return false;
+    }
+    return true;
+  }
+
+  function showPlayerEntry(){
+    const e = player.history[player.idx];
+    if(!e) return;
+    // Title and channel are deliberately not shown here.
+    $('#playerTitle').textContent = 'Video ' + (player.idx + 1);
+    $('#playerPrev').disabled = player.idx <= 0;
+    const ok = openInYoutubeTab(e.video.id);
+    $('#playerSub').textContent = ok
+      ? 'Opened in your YouTube tab'
+      : 'Popup blocked — allow popups for this page, then press Reopen';
+    $('#playerNext').focus();
+  }
+
+  function openPlayer(entry, source){
+    player.history = [entry];
+    player.idx = 0;
+    player.source = source;
+    player.open = true;
+    $('#player').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    showPlayerEntry();
+  }
+
+  function startWatchSession(source){
+    const e = drawFromSource(source);
+    if(e) openPlayer(e, source);
+  }
+
+  function playerNext(){
+    if(player.idx < player.history.length - 1){
+      player.idx++;
+    } else {
+      const e = drawFromSource(player.source);
+      if(!e) return;
+      player.history.push(e);
+      if(player.history.length > 200) player.history.shift();
+      player.idx = player.history.length - 1;
+    }
+    showPlayerEntry();
+  }
+
+  function playerPrev(){
+    if(player.idx > 0){ player.idx--; showPlayerEntry(); }
+  }
+
+  function playerReopen(){
+    const e = player.history[player.idx];
+    if(!e) return;
+    const ok = openInYoutubeTab(e.video.id);
+    $('#playerSub').textContent = ok
+      ? 'Opened in your YouTube tab'
+      : 'Popup blocked — allow popups for this page, then press Reopen';
+  }
+
+  function closePlayer(){
+    player.open = false;
+    $('#player').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  $('#playerNext').addEventListener('click', playerNext);
+  $('#playerPrev').addEventListener('click', playerPrev);
+  $('#playerReopen').addEventListener('click', playerReopen);
+  $('#playerClose').addEventListener('click', closePlayer);
+
+  $('#watchBtn').addEventListener('click', () => startWatchSession('mixed'));
+  $('#customWatchBtn').addEventListener('click', () => startWatchSession('custom'));
+
+  document.addEventListener('keydown', (e) => {
+    if(!player.open) return;
+    if(e.key === 'ArrowRight' || e.key === 'n' || e.key === 'N'){ e.preventDefault(); playerNext(); }
+    else if(e.key === 'ArrowLeft' || e.key === 'p' || e.key === 'P'){ e.preventDefault(); playerPrev(); }
+    else if(e.key === 'Escape'){ closePlayer(); }
+  });
+
+  // ---------- Feed generation ----------
+
+  function eligibleChannels(){
+    return state.channels.filter(ch => usableForEntry(ch).length > 0);
+  }
+
+  // Weighted random choice among eligible entries using their share of picks.
+  // Shares are computed over ALL entries (so they stay stable), then renormalized
+  // over the entries that actually have videos — skipped/blank slices are re-rolled.
+  function pickEntryWeighted(pool){
+    const info = computeShares(state.channels);
+    let total = 0;
+    pool.forEach(ch => { total += (info.shares[ch.entryId] || 0); });
+    if(total <= 0) return pool[Math.floor(Math.random() * pool.length)];
+    let r = Math.random() * total;
+    for(const ch of pool){
+      r -= (info.shares[ch.entryId] || 0);
+      if(r <= 0) return ch;
+    }
+    return pool[pool.length - 1];
+  }
+
+  function pickOne(){
+    const pool = eligibleChannels();
+    if(!pool.length) return null;
+    const ch = pickEntryWeighted(pool);
+    const usable = usableForEntry(ch);
+    let candidates = usable.filter(v => !ch.shownIds.includes(v.id));
+    if(!candidates.length){
+      ch.shownIds = [];
+      candidates = usable;
+    }
+    const video = candidates[Math.floor(Math.random() * candidates.length)];
+    ch.shownIds.push(video.id);
+    return { channel: ch, video };
+  }
+
+  function fmtDuration(sec){
+    const m = Math.floor(sec/60), s = sec%60;
+    return m + ':' + String(s).padStart(2,'0');
+  }
+  function fmtDate(iso){
+    const d = new Date(iso);
+    return d.toLocaleDateString(undefined, { year:'numeric', month:'short', day:'numeric' });
+  }
+  function fmtViews(n){
+    if(n >= 1000000) return (n/1000000).toFixed(1).replace(/\.0$/,'') + 'M views';
+    if(n >= 1000) return (n/1000).toFixed(1).replace(/\.0$/,'') + 'K views';
+    return n + ' views';
+  }
+
+  function renderCard(entry, index){
+    const { channel, video } = entry;
+    const div = document.createElement('div');
+    div.className = 'stub';
+    div.innerHTML = `
+      <div class="perf"></div>
+      <div class="stub-body">
+        <div class="stub-thumb">
+          <img src="${video.thumb || ''}" alt="" loading="lazy" decoding="async">
+          <span class="stub-num">#${String(index).padStart(3,'0')}</span>
+          <span class="stub-dur">${fmtDuration(video.durationSec)}</span>
+          ${typeof video.viewCount === 'number' ? '<span class="stub-views">' + fmtViews(video.viewCount) + '</span>' : ''}
+        </div>
+        <div class="stub-info">
+          <div class="stub-title"><a href="https://www.youtube.com/watch?v=${video.id}" target="_blank" rel="noopener">${escapeHtml(video.title)}</a></div>
+          <div class="stub-ch"><img src="${channel.thumb || ''}" alt="" loading="lazy" decoding="async">${escapeHtml(channel.title)}${channel.label ? '<span class="label-pill">' + escapeHtml(channel.label) + '</span>' : ''}</div>
+          <div class="stub-foot">
+            <div class="stub-date">${fmtDate(video.publishedAt)}</div>
+            <button class="watch-btn" title="Open in YouTube and start watch mode">▶ Watch</button>
+          </div>
+        </div>
+      </div>
+    `;
+    const openThis = () => openPlayer(entry, currentTab === 'custom' ? 'custom' : 'mixed');
+    div.querySelector('.watch-btn').addEventListener('click', openThis);
+    div.querySelector('.stub-thumb').addEventListener('click', openThis);
+    return div;
+  }
+
+  function renderEmptyState(){
+    reel.innerHTML = `<div class="empty-reel">
+      <div class="big">Reel's empty</div>
+      ${state.channels.length ? 'Sync a channel or hit Shuffle next to pull a video in.' : 'Add a channel on the left, then hit Shuffle next.'}
+    </div>`;
+    syncBottomBars();
+  }
+
+  // The bar above the feed adds cards on top (newest first, as before). The bar below the
+  // feed appends cards underneath and scrolls to them, so you can keep going from the bottom.
+  function placeCard(container, card, where){
+    if(where === 'bottom') container.append(card); else container.prepend(card);
+  }
+  function scrollToCard(card){
+    if(card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  // The bars under each feed only show once that feed has cards in it.
+  function syncBottomBars(){
+    $('#mixedBottomBar').style.display = reel.querySelector('.stub') ? '' : 'none';
+    $('#customBottomBar').style.display = $('#customReel').querySelector('.stub') ? '' : 'none';
+  }
+
+  function shuffleNext(n, where){
+    if(!eligibleChannels().length){
+      toast(state.channels.length ? 'None of your channels have indexed videos yet — try Sync.' : 'Add a channel first.', true);
+      return;
+    }
+    const empty = reel.querySelector('.empty-reel');
+    if(empty) empty.remove();
+    let first = null;
+    for(let i=0;i<n;i++){
+      const entry = pickOne();
+      if(!entry) break;
+      state.feed.push(entry);
+      const card = renderCard(entry, state.feed.length);
+      placeCard(reel, card, where);
+      if(!first) first = card;
+    }
+    syncBottomBars();
+    if(where === 'bottom') scrollToCard(first);
+  }
+
+  function clearMixedFeed(){ state.feed = []; renderEmptyState(); }
+
+  $('#shuffleBtn').addEventListener('click', () => shuffleNext(1));
+  $('#shuffle5Btn').addEventListener('click', () => shuffleNext(5));
+  $('#shuffle100Btn').addEventListener('click', () => shuffleNext(100));
+  $('#clearBtn').addEventListener('click', clearMixedFeed);
+
+  $('#shuffleBtnB').addEventListener('click', () => shuffleNext(1, 'bottom'));
+  $('#shuffle5BtnB').addEventListener('click', () => shuffleNext(5, 'bottom'));
+  $('#shuffle100BtnB').addEventListener('click', () => shuffleNext(100, 'bottom'));
+  $('#watchBtnB').addEventListener('click', () => startWatchSession('mixed'));
+  $('#clearBtnB').addEventListener('click', clearMixedFeed);
+  $('#toCustomBtnB').addEventListener('click', () => { showTab('custom'); window.scrollTo(0, 0); });
+
+  // ---------- Settings modal ----------
+
+  function openSettings(){
+    $('#apiKeyInput').value = state.apiKey;
+    $('#thresholdInput').value = state.settings.shortsThreshold;
+    $('#maxVidsInput').value = state.settings.maxVideosPerChannel;
+    $('#autoResyncInput').value = state.settings.autoResyncHours;
+    $('#ghTokenInput').value = cloud.token;
+    $('#ghIncludeKey').checked = !!cloud.includeKey;
+    renderCloudUI();
+    $('#settingsModal').classList.add('open');
+  }
+  function closeSettings(){ $('#settingsModal').classList.remove('open'); }
+
+  $('#openSettings').addEventListener('click', openSettings);
+  $('#closeSettings').addEventListener('click', closeSettings);
+  $('#settingsModal').addEventListener('click', (e) => { if(e.target.id === 'settingsModal') closeSettings(); });
+
+  $('#saveSettings').addEventListener('click', () => {
+    state.apiKey = $('#apiKeyInput').value.trim();
+    state.settings.shortsThreshold = parseInt($('#thresholdInput').value, 10) || 180;
+    state.settings.maxVideosPerChannel = parseInt($('#maxVidsInput').value, 10) || 300;
+    state.settings.autoResyncHours = Math.max(0, parseInt($('#autoResyncInput').value, 10) || 0);
+    const newToken = $('#ghTokenInput').value.trim();
+    cloud.includeKey = $('#ghIncludeKey').checked;
+    if(newToken !== cloud.token){ cloud.token = newToken; cloud.gistId = ''; cloud.rev = null; cloud.sig = null; cloud.error = ''; }
+    saveCloud();
+    saveApiKey();
+    saveSettings();
+    closeSettings();
+    updateKeyBanner();
+    renderChannels();
+    toast('Settings saved.');
+    if(cloud.token){ cloud.ready = true; cloudSync(); }
+    renderCloudUI();
+  });
+
+  function updateKeyBanner(){
+    $('#noKeyBanner').style.display = state.apiKey ? 'none' : 'block';
+  }
+
+  async function autoResyncStale(){
+    if(!state.apiKey) return;
+    const hours = state.settings.autoResyncHours;
+    if(!hours || hours <= 0) return;
+    const thresholdMs = hours * 3600 * 1000;
+    const stale = syncOrder(state.channels.filter(ch => !ch.syncedAt || (Date.now() - ch.syncedAt) > thresholdMs));
+    if(!stale.length) return;
+    const noun = stale.length > 1 ? 'entries' : 'entry';
+    let done = 0, quotaHit = false;
+    const t0 = Date.now();
+    setStatus('Refreshing ' + stale.length + ' ' + noun + ' in the background…');
+    await runPool(stale, SYNC_CONCURRENCY, async (ch) => {
+      try{
+        await syncChannelSafe(ch);
+        schedulePersist();
+      }catch(err){
+        // stay quiet on background failures — the entry just keeps its last-known videos
+        if(/quota/i.test(err.message)) quotaHit = true;
+      }
+      done++;
+      setStatus('Refreshed ' + done + '/' + stale.length + ' ' + noun + '…');
+    }, () => quotaHit);
+    flushPersist();
+    const secs = Math.max(1, Math.round((Date.now() - t0) / 1000));
+    setStatus(quotaHit
+      ? 'Background refresh stopped — daily YouTube API quota reached (' + done + ' of ' + stale.length + ' done).'
+      : 'Background refresh complete — ' + done + ' ' + noun + ' checked in ' + secs + 's.');
+  }
+
+  // ---------- Cloud sync (GitHub Gist) ----------
+  // Saves channel entries + settings to a private-link Gist so every device you connect stays in step.
+  // Indexed videos are NOT stored there (too big); each device builds its own.
+
+  function saveCloud(){
+    try{
+      localStorage.setItem(LS_KEY_CLOUD, JSON.stringify({
+        token: cloud.token, gistId: cloud.gistId, includeKey: cloud.includeKey,
+        rev: cloud.rev, sig: cloud.sig, lastSyncAt: cloud.lastSyncAt
+      }));
+    }catch(err){ /* storage unavailable — sync still works for this session */ }
+  }
+
+  function numOr(v, d){ const n = Number(v); return (v === null || v === undefined || v === '' || !isFinite(n)) ? d : n; }
+
+  // One canonical shape for "the synced stuff", used for saving, comparing and loading.
+  function normalizeConfig(raw, includeKey){
+    const ids = new Set();
+    const channels = (raw.channels || []).filter(c => c && c.entryId && c.channelId && c.uploadsPlaylistId).map(c => {
+      ids.add(c.entryId);
+      const mode = (c.indexMode === 'date' || c.indexMode === 'popular') ? c.indexMode : 'count';
+      return {
+        entryId: c.entryId,
+        channelId: c.channelId,
+        title: c.title || '',
+        thumb: c.thumb || '',
+        uploadsPlaylistId: c.uploadsPlaylistId,
+        label: c.label || '',
+        weightPct: normalizeWeight(c.weightPct),
+        contentType: normalizeContentType(c.contentType),
+        indexMode: mode,
+        indexValue: Math.max(1, parseInt(c.indexValue, 10) || 1),
+        indexValue2: mode === 'popular' ? Math.max(1, parseInt(c.indexValue2, 10) || 7) : null
+      };
+    });
+    const st = raw.settings || {};
+    const out = {
+      settings: {
+        shortsThreshold: numOr(st.shortsThreshold, 180),
+        maxVideosPerChannel: numOr(st.maxVideosPerChannel, 300),
+        autoResyncHours: numOr(st.autoResyncHours, 12)
+      },
+      channels: channels,
+      customChosen: (raw.customChosen || []).filter(id => ids.has(id)).slice().sort(),
+      customWeighted: raw.customWeighted !== false
+    };
+    if(includeKey && raw.apiKey) out.apiKey = String(raw.apiKey);
+    return out;
+  }
+  function buildConfig(){
+    return normalizeConfig({
+      settings: state.settings,
+      channels: state.channels,
+      customChosen: [...customChosen],
+      customWeighted: $('#customWeighted').checked,
+      apiKey: state.apiKey
+    }, cloud.includeKey);
+  }
+  const sigOf = (cfg) => JSON.stringify(cfg);
+
+  // Loads a synced config into this device, keeping each entry's locally indexed videos.
+  function applyConfig(cfg){
+    const localById = new Map(state.channels.map(c => [c.entryId, c]));
+    state.channels = cfg.channels.map(c => {
+      const old = localById.get(c.entryId);
+      const keep = old
+        ? { videos: old.videos || [], shownIds: old.shownIds || [], syncedAt: old.syncedAt || null, syncSig: old.syncSig, newestSeenId: old.newestSeenId }
+        : { videos: [], shownIds: [], syncedAt: null };
+      return Object.assign(keep, c);
+    });
+    Object.assign(state.settings, cfg.settings);
+    customChosen = new Set(cfg.customChosen);
+    $('#customWeighted').checked = cfg.customWeighted;
+    try{ localStorage.setItem(LS_KEY_CUSTOM_W, cfg.customWeighted ? '1' : '0'); }catch(err){}
+    if(cloud.includeKey && cfg.apiKey) state.apiKey = cfg.apiKey;
+  }
+
+  function applyRemote(cfg, rev){
+    applyConfig(cfg);
+    cloud.rev = rev;
+    cloud.sig = sigOf(buildConfig());   // set first, so saving below doesn't count as a local change
+    saveChannels(); saveSettings(); saveCustom(); saveApiKey();
+    renderChannels();
+    renderCustomList();
+    updateKeyBanner();
+    toast('Loaded your synced settings (' + state.channels.length + ' entries).');
+    if(cloud.ready) autoResyncStale();   // entries new to this device still need their videos indexed
+  }
+
+  // ----- GitHub Gist API -----
+  async function ghFetch(path, opts){
+    opts = opts || {};
+    const res = await fetch('https://api.github.com' + path, {
+      method: opts.method || 'GET',
+      cache: 'no-store',
+      headers: Object.assign({ 'Authorization': 'Bearer ' + cloud.token, 'Accept': 'application/vnd.github+json' }, opts.body ? { 'Content-Type': 'application/json' } : {}),
+      body: opts.body ? JSON.stringify(opts.body) : undefined
+    });
+    let body = null;
+    try{ body = await res.json(); }catch(err){ /* no body */ }
+    if(!res.ok){
+      const e = new Error((body && body.message) || ('HTTP ' + res.status));
+      e.status = res.status;
+      throw e;
+    }
+    return body;
+  }
+
+  async function findGist(){
+    for(let page = 1; page <= 5; page++){
+      const list = await ghFetch('/gists?per_page=100&page=' + page);
+      const hit = (list || []).find(g => g.files && g.files[GIST_FILE]);
+      if(hit) return hit.id;
+      if(!list || list.length < 100) break;
+    }
+    return '';
+  }
+
+  async function readGist(id){
+    const g = await ghFetch('/gists/' + encodeURIComponent(id));
+    const f = g.files && g.files[GIST_FILE];
+    if(!f) return null;
+    let text = f.content;
+    if(f.truncated && f.raw_url){
+      const r = await fetch(f.raw_url, { cache: 'no-store' });
+      text = await r.text();
+    }
+    try{ return JSON.parse(text); }
+    catch(err){ throw new Error('The synced file on GitHub is damaged — disconnect and reconnect to start a fresh one.'); }
+  }
+
+  async function writeGist(id, doc){
+    const files = {}; files[GIST_FILE] = { content: JSON.stringify(doc) };
+    if(id) return ghFetch('/gists/' + encodeURIComponent(id), { method: 'PATCH', body: { files: files } });
+    return ghFetch('/gists', { method: 'POST', body: { description: 'Random Reel sync (settings)', public: false, files: files } });
+  }
+
+  async function pushConfig(cfg, baseRev){
+    const rev = baseRev + 1;
+    const doc = Object.assign({ app: 'random-reel', v: 1, rev: rev, updatedAt: new Date().toISOString() }, cfg);
+    const res = await writeGist(cloud.gistId, doc);
+    if(!cloud.gistId) cloud.gistId = res.id;
+    cloud.rev = rev;
+    cloud.sig = sigOf(cfg);
+  }
+
+  // Compare this device with the cloud copy and bring them together.
+  async function cloudReconcile(){
+    if(!cloud.gistId) cloud.gistId = await findGist();
+    let remote = null;
+    if(cloud.gistId){
+      try{ remote = await readGist(cloud.gistId); }
+      catch(err){
+        if(err.status === 404){ cloud.gistId = ''; cloud.rev = null; cloud.sig = null; }   // gist was deleted
+        else throw err;
+      }
+    }
+    const local = buildConfig();
+    const localSig = sigOf(local);
+    if(!remote){ await pushConfig(local, 0); return; }
+
+    const remoteRev = parseInt(remote.rev, 10) || 0;
+    const remoteCfg = normalizeConfig(remote, cloud.includeKey);
+    if(sigOf(remoteCfg) === localSig){ cloud.rev = remoteRev; cloud.sig = localSig; return; }   // already identical
+
+    const neverSynced = cloud.rev === null || cloud.rev === undefined;
+    const remoteChanged = neverSynced || remoteRev !== cloud.rev;
+    const localChanged = neverSynced ? state.channels.length > 0 : localSig !== cloud.sig;
+
+    if(!remoteChanged){ await pushConfig(local, remoteRev); return; }     // only this device changed
+    if(!localChanged){ applyRemote(remoteCfg, remoteRev); return; }       // only the cloud changed
+    const useCloud = confirm(
+      'Your settings were changed on another device AND on this one.\n\n' +
+      'OK = load the other device\'s settings (this device\'s unsynced changes are replaced).\n' +
+      'Cancel = keep this device\'s settings and overwrite the cloud copy.');
+    if(useCloud) applyRemote(remoteCfg, remoteRev);
+    else await pushConfig(local, remoteRev);
+  }
+
+  function cloudFriendlyError(err){
+    if(err && err.status === 401) return 'GitHub rejected the token — check it in Settings.';
+    if(err && err.status === 403 && /rate limit/i.test(err.message || '')) return 'GitHub rate limit reached — it will retry later.';
+    if(err && (err.status === 403 || err.status === 404)) return 'GitHub said "' + err.message + '" — make sure the token has the gist permission.';
+    if(err instanceof TypeError) return 'Couldn\'t reach GitHub — are you offline?';
+    return (err && err.message) || 'Sync failed.';
+  }
+
+  async function cloudSync(){
+    if(!cloud.token) return;
+    if(cloud.busy){ cloud.again = true; return; }
+    cloud.busy = true;
+    clearTimeout(cloud.timer);
+    renderCloudUI();
+    try{
+      await cloudReconcile();
+      cloud.lastSyncAt = Date.now();
+      cloud.error = '';
+    }catch(err){
+      cloud.error = cloudFriendlyError(err);
+    }finally{
+      cloud.busy = false;
+      saveCloud();
+      renderCloudUI();
+      if(cloud.again){ cloud.again = false; cloudSync(); }
+    }
+  }
+
+  // Called after anything that could change the synced data is saved.
+  function cloudChanged(){
+    if(!cloud.token || !cloud.ready) return;
+    let sig;
+    try{ sig = sigOf(buildConfig()); }catch(err){ return; }
+    if(sig === cloud.sig) return;   // e.g. just new videos, nothing the cloud cares about
+    clearTimeout(cloud.timer);
+    cloud.timer = setTimeout(cloudSync, 2500);
+  }
+
+  function cloudStatusText(){
+    if(!cloud.token) return 'Not connected.';
+    if(cloud.busy) return 'Syncing…';
+    if(cloud.error) return '⚠ ' + cloud.error;
+    const t = cloud.lastSyncAt ? new Date(cloud.lastSyncAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null;
+    return 'Connected' + (t ? ' · last synced ' + t : '') + (cloud.gistId ? ' · gist ' + cloud.gistId.slice(0, 7) : '');
+  }
+
+  function renderCloudUI(){
+    const badge = $('#cloudBadge');
+    if(!cloud.token){
+      badge.style.display = 'none';
+    } else {
+      badge.style.display = '';
+      badge.textContent = cloud.busy ? '☁ Syncing…' : (cloud.error ? '☁ Sync problem' : '☁ Synced');
+      badge.classList.toggle('err', !!cloud.error && !cloud.busy);
+      badge.title = cloudStatusText();
+    }
+    const txt = $('#cloudStatusText');
+    if(txt) txt.textContent = cloudStatusText();
+  }
+
+  $('#cloudBadge').addEventListener('click', openSettings);
+  $('#cloudSyncNow').addEventListener('click', () => {
+    const t = $('#ghTokenInput').value.trim();
+    if(!t){ toast('Paste your GitHub token first.', true); return; }
+    if(t !== cloud.token){ cloud.token = t; cloud.gistId = ''; cloud.rev = null; cloud.sig = null; }
+    cloud.includeKey = $('#ghIncludeKey').checked;
+    saveCloud();
+    cloud.ready = true;
+    cloudSync();
+  });
+  $('#cloudDisconnect').addEventListener('click', () => {
+    clearTimeout(cloud.timer);
+    cloud.token = ''; cloud.gistId = ''; cloud.rev = null; cloud.sig = null; cloud.error = ''; cloud.lastSyncAt = null;
+    saveCloud();
+    $('#ghTokenInput').value = '';
+    renderCloudUI();
+    toast('This device is no longer syncing. Your settings stay here and in your Gist.');
+  });
+
+  // pick up changes made on another device whenever you come back to the app
+  document.addEventListener('visibilitychange', () => {
+    if(document.visibilityState === 'visible' && cloud.token && cloud.ready && !cloud.busy && Date.now() - (cloud.lastSyncAt || 0) > 45000) cloudSync();
+  });
+
+  function cloudInit(){
+    renderCloudUI();
+    if(!cloud.token){ autoResyncStale(); return; }
+    cloudSync().then(() => { cloud.ready = true; autoResyncStale(); });
+  }
+
+  // ---------- Init ----------
+
+  applyModeUI('count', $('#indexValueInput'), $('#indexValue2Input'), $('#valueHint'));
+  bindWeightControl('#pinInput', '#weightInput', '#weightVal');
+  bindWeightControl('#bulkPinInput', '#bulkWeightInput', '#bulkWeightVal');
+  bindWeightControl('#editPinInput', '#editWeightInput', '#editWeightVal');
+
+  updateKeyBanner();
+  renderChannels();
+  renderEmptyState();
+  renderCustomEmpty();
+  cloudInit();
+})();
+</script>
+</body>
+</html>
