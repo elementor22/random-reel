@@ -127,6 +127,12 @@
   .weight-row input[type=range]:disabled{ opacity:0.35; }
   .w-val{ font-family:'Space Mono',monospace; font-size:11.5px; color:var(--amber); min-width:46px; text-align:right; }
   .ch-share{ font-size:11px; color:var(--teal); font-family:'Space Mono',monospace; }
+  .mult-lbl{ font-size:12.5px; color:var(--muted); white-space:nowrap; }
+  .creep-warn{ color:var(--amber); display:block; margin-top:3px; }
+  .stub-nudge{ display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; font-size:11px; color:var(--muted); font-family:'Space Mono',monospace; }
+  .nz-btns{ display:flex; gap:4px; }
+  .nz-btn{ background:transparent; border:1px solid var(--line); color:var(--text); border-radius:6px; padding:3px 7px; font-size:11px; cursor:pointer; font-family:'Space Mono',monospace; }
+  .nz-btn:hover{ border-color:var(--amber); background:rgba(232,163,61,0.08); }
   .share-summary{ font-size:11px; color:var(--muted); font-family:'Space Mono',monospace; line-height:1.5; margin:-4px 0 12px; }
   .btn-full{
     width:100%; justify-content:center; background:var(--amber); color:#1a1305;
@@ -447,7 +453,12 @@
         <input type="range" id="weightInput" min="0.1" max="100" step="0.1" value="5" disabled>
         <span class="w-val" id="weightVal">auto</span>
       </div>
-      <div class="val-hint">Auto = an equal slice of whatever the pinned entries leave over. Pinned = this entry gets that % of all picks, however many entries you have.</div>
+      <div class="add-row weight-row">
+        <span class="mult-lbl">Weight vs auto</span>
+        <input type="number" id="multInput" class="valnum" min="0.1" max="50" step="0.1" value="1" style="flex:0 0 84px;">
+        <span class="w-val">× an auto entry</span>
+      </div>
+      <div class="val-hint">Unpinned entries share what the pins leave over, in proportion to their weight (auto = 1×, 2× gets twice an auto's share). Pinned = this entry gets that % of all picks (pins together are capped in Settings).</div>
       <div class="add-row">
         <select id="contentTypeInput" title="Which kind of videos this entry picks from">
           <option value="videos">Videos only (no Shorts)</option>
@@ -536,7 +547,7 @@
           <button class="mini-text" id="customFromSidebar" title="Choose exactly the entries ticked in the sidebar list">⇦ Sidebar ticks</button>
         </div>
         <div class="cf-list" id="customList"></div>
-        <label class="chk cf-weighted"><input type="checkbox" id="customWeighted" checked> Use pinned shares (off = every chosen entry is equally likely)</label>
+        <label class="chk cf-weighted"><input type="checkbox" id="customWeighted" checked> Use pins and × weights (off = every chosen entry is equally likely)</label>
       </div>
       <div class="controls">
         <button class="btn-primary" id="customShuffleBtn">🔀 Shuffle next</button>
@@ -626,13 +637,18 @@
       <label>Share of picks</label>
       <select id="beShareMode">
         <option value="">— leave unchanged —</option>
-        <option value="auto">Auto (equal share of what's left)</option>
+        <option value="auto">Auto (1× — a plain equal share)</option>
+        <option value="mult">Set weight to ×… (relative to auto)</option>
         <option value="each">Pin each entry at…</option>
         <option value="total">Pin together at… (split evenly)</option>
       </select>
       <div class="add-row weight-row" id="beShareRow" style="display:none; margin:8px 0 0;">
         <input type="range" id="beShareRange" min="0.1" max="100" step="0.1" value="1">
         <span class="w-val" id="beShareVal" style="min-width:84px;"></span>
+      </div>
+      <div class="add-row" id="beMultRow" style="display:none; margin:8px 0 0;">
+        <input type="number" id="beMultInput" class="valnum" min="0.1" max="50" step="0.1" value="2" style="flex:0 0 100px;">
+        <span class="w-val" style="min-width:0;">× an auto entry</span>
       </div>
       <div class="sub" id="beShareHint"></div>
     </div>
@@ -669,6 +685,16 @@
       <label>Auto-refresh entries older than (hours)</label>
       <input type="number" id="autoResyncInput" min="0" max="168" step="1" />
       <div class="sub">On launch, any entry not synced within this window gets quietly resynced in the background so new uploads show up without you clicking anything. Set to <code>0</code> to turn this off. Heads up: "Most popular" entries use a much more expensive API call to sync (about 100x the quota of the other two modes per sync), so auto-refreshing a lot of them frequently can burn through your daily quota fast.</div>
+    </div>
+    <div class="field">
+      <label>Cap on pinned shares (% of all picks)</label>
+      <input type="number" id="pinCapInput" min="5" max="100" step="1" />
+      <div class="sub">All pinned entries together can take at most this much of your picks; the rest is always shared by your unpinned entries (auto and × auto). If pins add up to more they're scaled down, and if you nudge one pin up past the cap the other pins give up the difference proportionally. 100 = no cap.</div>
+    </div>
+    <div class="field">
+      <label>Warn me when auto entries get less than (% of picks)</label>
+      <input type="number" id="creepWarnInput" min="0" max="100" step="1" />
+      <div class="sub">When your auto (1×) entries' combined share falls below this, a warning shows under the channel list, and pops up when a + / − nudge pushes it below. Set to <code>0</code> to turn the warning off.</div>
     </div>
     <div class="field">
       <label>Sync settings across devices (GitHub)</label>
@@ -722,6 +748,11 @@ https://www.youtube.com/@channel2
         <input type="range" id="bulkWeightInput" min="0.1" max="100" step="0.1" value="2" disabled>
         <span class="w-val" id="bulkWeightVal">auto</span>
       </div>
+      <div class="add-row weight-row" style="margin-top:8px; margin-bottom:0;">
+        <span class="mult-lbl">Weight vs auto</span>
+        <input type="number" id="bulkMultInput" class="valnum" min="0.1" max="50" step="0.1" value="1" style="flex:0 0 84px;">
+        <span class="w-val">× an auto entry</span>
+      </div>
       <input id="bulkLabelInput" type="text" placeholder="Optional label applied to every entry in this batch" style="width:100%; margin-top:8px; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px 11px; color:var(--text); font-size:12.5px; font-family:'Inter',sans-serif;" />
       <div class="sub">Applies to every channel added in this batch. If a channel is already on your list, this adds it again as a separate entry with these settings — run the batch twice with different settings if you want e.g. a "recent" and a "full" version of the same list.</div>
     </div>
@@ -774,7 +805,12 @@ https://www.youtube.com/@channel2
         <input type="range" id="editWeightInput" min="0.1" max="100" step="0.1" value="5" disabled>
         <span class="w-val" id="editWeightVal">auto</span>
       </div>
-      <div class="sub">Auto: an equal slice of whatever pinned entries leave over. Pinned: this entry gets that % of all picks, no matter how many entries you add.</div>
+      <div class="add-row weight-row" style="margin:8px 0 0;">
+        <span class="mult-lbl">Weight vs auto</span>
+        <input type="number" id="editMultInput" class="valnum" min="0.1" max="50" step="0.1" value="1" style="flex:0 0 84px;">
+        <span class="w-val">× an auto entry</span>
+      </div>
+      <div class="sub">Unpinned entries share what the pins leave over in proportion to their weight (auto = 1×, 2× gets twice an auto's share). Pinned: this entry gets that % of all picks, no matter how many entries you add.</div>
     </div>
     <div class="field">
       <div class="sub">Changing this doesn't re-sync automatically — hit the ↻ sync button on the entry afterward to reindex with the new setting.</div>
@@ -818,7 +854,7 @@ https://www.youtube.com/@channel2
 
   let state = {
     apiKey: localStorage.getItem(LS_KEY_API) || '',
-    settings: Object.assign({ shortsThreshold: 180, maxVideosPerChannel: 300, autoResyncHours: 12 },
+    settings: Object.assign({ shortsThreshold: 180, maxVideosPerChannel: 300, autoResyncHours: 12, pinCapPct: 60, creepWarnBelow: 20 },
       JSON.parse(localStorage.getItem(LS_KEY_SETTINGS) || '{}')),
     channels: JSON.parse(localStorage.getItem(LS_KEY_CHANNELS) || '[]'),
     feed: []
@@ -833,6 +869,7 @@ https://www.youtube.com/@channel2
     if(!ch.indexValue) ch.indexValue = state.settings.maxVideosPerChannel;
     if(ch.label === undefined) ch.label = '';
     if(ch.weightPct === undefined) ch.weightPct = null;
+    if(ch.weightMult === undefined) ch.weightMult = 1;
     if(!ch.contentType) ch.contentType = 'videos';
   });
 
@@ -969,6 +1006,7 @@ https://www.youtube.com/@channel2
       uploadsPlaylistId: info.uploadsPlaylistId,
       label: opts.label || '',
       weightPct: normalizeWeight(opts.weightPct),
+      weightMult: normalizeMult(opts.weightMult),
       contentType: normalizeContentType(opts.contentType),
       indexMode: mode,
       indexValue: Math.max(1, parseInt(opts.indexValue, 10) || defaultValueForMode(mode)),
@@ -1230,25 +1268,49 @@ https://www.youtube.com/@channel2
     return Math.min(100, Math.max(0.1, n));
   }
 
-  // Pinned entries get their % of all picks; auto entries split what's left equally.
-  // If nothing is auto and pins total under 100%, the leftover is a "blank" slice
-  // (skipped at pick time). If pins total over 100%, they're scaled down to fit.
+  // Pinned entries take their % of all picks, but together never more than the "pin cap"
+  // (Settings). Whatever is left is shared by the unpinned entries in proportion to their
+  // weight: an auto entry weighs 1, a "2× auto" entry weighs 2, and so on. Because the
+  // weights are relative to auto, a favourite can never starve the autos. With no unpinned
+  // entries the leftover becomes a "blank" slice (skipped at pick time).
+  function normalizeMult(m){
+    const n = parseFloat(m);
+    if(!isFinite(n) || n <= 0) return 1;
+    return Math.round(Math.min(50, Math.max(0.1, n)) * 100) / 100;
+  }
+  function pinCap(){
+    const n = parseFloat(state.settings.pinCapPct);
+    return isFinite(n) ? Math.min(100, Math.max(5, n)) : 60;
+  }
+  function creepThreshold(){
+    const n = parseFloat(state.settings.creepWarnBelow);
+    return isFinite(n) ? Math.min(100, Math.max(0, n)) : 20;
+  }
+
   function computeShares(entries){
+    const cap = pinCap();
     const pinned = entries.filter(e => typeof e.weightPct === 'number');
-    const auto = entries.filter(e => typeof e.weightPct !== 'number');
+    const rest = entries.filter(e => typeof e.weightPct !== 'number');
     const pinnedSum = pinned.reduce((a, e) => a + e.weightPct, 0);
-    const overflow = pinnedSum > 100;
-    const scale = overflow ? 100 / pinnedSum : 1;
+    const overflow = pinnedSum > cap + 1e-9;
+    const scale = overflow ? cap / pinnedSum : 1;
     const shares = {};
     pinned.forEach(e => { shares[e.entryId] = e.weightPct * scale / 100; });
-    const remaining = Math.max(0, 100 - Math.min(100, pinnedSum)) / 100;
-    auto.forEach(e => { shares[e.entryId] = remaining / auto.length; });
+    const remaining = Math.max(0, 1 - Math.min(pinnedSum, cap) / 100);
+    const weightTotal = rest.reduce((a, e) => a + normalizeMult(e.weightMult), 0);
+    rest.forEach(e => { shares[e.entryId] = weightTotal ? remaining * normalizeMult(e.weightMult) / weightTotal : 0; });
+    const autos = rest.filter(e => normalizeMult(e.weightMult) === 1);
+    const autoShare = autos.length ? autos.reduce((a, e) => a + shares[e.entryId], 0) : null;
     return {
       shares: shares,
-      blank: auto.length ? 0 : remaining,
+      blank: rest.length ? 0 : remaining,
       overflow: overflow,
       pinnedSum: pinnedSum,
-      autoCount: auto.length,
+      capPct: cap,
+      restCount: rest.length,
+      autoCount: autos.length,
+      autoShare: autoShare,
+      weightTotal: weightTotal,
       remaining: remaining
     };
   }
@@ -1257,32 +1319,119 @@ https://www.youtube.com/@channel2
     if(p > 0 && p < 0.1) return '<0.1%';
     return (Math.round(p * 10) / 10) + '%';
   }
+  function fmtMult(m){ return (Math.round(m * 100) / 100) + '×'; }
 
   function shareLabel(ch, info){
     const s = (info.shares[ch.entryId] || 0) * 100;
     if(typeof ch.weightPct === 'number'){
       return 'pinned ' + fmtPct(ch.weightPct) + (info.overflow ? ' → ' + fmtPct(s) : '') + ' of picks';
     }
-    return 'auto ≈ ' + fmtPct(s) + ' of picks';
+    const m = normalizeMult(ch.weightMult);
+    return (m === 1 ? 'auto' : fmtMult(m) + ' auto') + ' ≈ ' + fmtPct(s) + ' of picks';
+  }
+
+  function creepMessage(info){
+    const thr = creepThreshold();
+    if(!thr || info.autoShare === null || info.autoShare * 100 >= thr) return '';
+    return 'Auto entries only get ' + fmtPct(info.autoShare * 100) + ' of picks together (you asked to be warned below ' + fmtPct(thr) + ').';
   }
 
   function updateShareSummary(info){
     const el = $('#shareSummary');
-    if(!state.channels.length){ el.textContent = ''; return; }
+    if(!state.channels.length){ el.textContent = ''; refreshNudges(info); return; }
     const parts = [];
-    if(info.pinnedSum > 0) parts.push('pinned ' + fmtPct(Math.min(100, info.pinnedSum)));
-    if(info.autoCount) parts.push(info.autoCount + ' auto share ' + fmtPct(info.remaining * 100));
+    if(info.pinnedSum > 0) parts.push('pinned ' + fmtPct(Math.min(info.capPct, info.pinnedSum)) + ' (cap ' + fmtPct(info.capPct) + ')');
+    if(info.restCount){
+      let t = info.restCount + ' unpinned share ' + fmtPct(info.remaining * 100);
+      if(info.autoShare !== null && info.autoCount < info.restCount) t += ' (autos ' + fmtPct(info.autoShare * 100) + ')';
+      parts.push(t);
+    }
     if(info.blank > 0) parts.push('blank ' + fmtPct(info.blank * 100) + ' (skipped)');
     let txt = parts.join(' · ');
-    if(info.overflow) txt += ' — pins add up to over 100%, so they\'re scaled down';
+    if(info.overflow) txt += ' — pins add up to ' + fmtPct(info.pinnedSum) + ', over your ' + fmtPct(info.capPct) + ' cap, so they\'re scaled down';
     el.textContent = txt;
+    const warn = creepMessage(info);
+    if(warn){
+      const w = document.createElement('span');
+      w.className = 'creep-warn';
+      w.textContent = '⚠ ' + warn;
+      el.appendChild(w);
+    }
+    refreshNudges(info);
   }
 
-  function bindWeightControl(pinSel, rangeSel, valSel){
+  // ----- + / − nudges on feed cards -----
+  function nudgeLabels(ch){
+    return typeof ch.weightPct === 'number'
+      ? ['−1%', '−.1%', '+.1%', '+1%']
+      : ['−.5×', '−.1×', '+.1×', '+.5×'];
+  }
+  function updateNudgeUI(card, info){
+    const ch = state.channels.find(c => c.entryId === card.dataset.entry);
+    const box = card.querySelector('.stub-nudge');
+    if(!box) return;
+    if(!ch){ box.style.display = 'none'; return; }
+    box.style.display = '';
+    box.querySelector('.nz-share').textContent = shareLabel(ch, info);
+    const labels = nudgeLabels(ch);
+    box.querySelectorAll('.nz-btn').forEach((b, i) => { b.textContent = labels[i]; });
+  }
+  function refreshNudges(info){
+    info = info || computeShares(state.channels);
+    document.querySelectorAll('.stub[data-entry]').forEach(card => updateNudgeUI(card, info));
+  }
+
+  // dir = +1 / −1, big = the larger of the two steps
+  function nudgeEntry(entryId, dir, big){
+    const ch = state.channels.find(c => c.entryId === entryId);
+    if(!ch) return;
+    const before = computeShares(state.channels);
+    let note = '';
+    if(typeof ch.weightPct === 'number'){
+      const cap = pinCap();
+      let nv = Math.round((ch.weightPct + dir * (big ? 1 : 0.1)) * 10) / 10;
+      if(nv < 0.1){
+        ch.weightPct = null;
+        ch.weightMult = 1;
+        note = ch.title + ' is back to auto.';
+      } else {
+        nv = Math.min(nv, cap);
+        const others = state.channels.filter(c => c !== ch && typeof c.weightPct === 'number');
+        const othersSum = others.reduce((a, c) => a + c.weightPct, 0);
+        if(dir > 0 && othersSum > 0 && nv + othersSum > cap + 1e-9){
+          const f = Math.max(0, (cap - nv) / othersSum);
+          others.forEach(c => { c.weightPct = Math.max(0.1, Math.round(c.weightPct * f * 100) / 100); });
+          note = 'Pins are at the ' + fmtPct(cap) + ' cap, so the other ' + others.length + ' pinned ' + (others.length === 1 ? 'entry gave' : 'entries gave') + ' up the difference proportionally.';
+        }
+        ch.weightPct = nv;
+      }
+    } else {
+      const nm = Math.round((normalizeMult(ch.weightMult) + dir * (big ? 0.5 : 0.1)) * 100) / 100;
+      ch.weightMult = normalizeMult(nm);
+    }
+    saveChannels();
+    renderChannels();
+    const after = computeShares(state.channels);
+    if(note) toast(note);
+    const warn = creepMessage(after);
+    if(warn && (before.autoShare === null || after.autoShare <= before.autoShare + 1e-9)) toast('⚠ ' + warn);
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest ? e.target.closest('.nz-btn') : null;
+    if(!b) return;
+    const card = b.closest('.stub');
+    if(!card || !card.dataset.entry) return;
+    const k = b.dataset.nz;
+    nudgeEntry(card.dataset.entry, (k === '+s' || k === '+b') ? 1 : -1, k === '+b' || k === '-b');
+  });
+
+  function bindWeightControl(pinSel, rangeSel, valSel, multSel){
     const pin = $(pinSel), range = $(rangeSel), val = $(valSel);
+    const mult = multSel ? $(multSel) : null;
     const sync = () => {
       range.disabled = !pin.checked;
-      val.textContent = pin.checked ? fmtPct(parseFloat(range.value)) : 'auto';
+      if(mult) mult.disabled = pin.checked;
+      val.textContent = pin.checked ? fmtPct(parseFloat(range.value)) : 'unpinned';
     };
     pin.addEventListener('change', sync);
     range.addEventListener('input', sync);
@@ -1291,6 +1440,7 @@ https://www.youtube.com/@channel2
   function readWeight(pinSel, rangeSel){
     return $(pinSel).checked ? normalizeWeight($(rangeSel).value) : null;
   }
+  function readMult(multSel){ return normalizeMult($(multSel).value); }
   function setWeightControl(pinSel, rangeSel, w){
     const pin = $(pinSel), range = $(rangeSel);
     pin.checked = typeof w === 'number';
@@ -1431,6 +1581,7 @@ https://www.youtube.com/@channel2
     const value2 = $('#indexValue2Input').value || defaultValue2ForMode(mode);
     const label = $('#labelInput').value.trim();
     const weight = readWeight('#pinInput', '#weightInput');
+    const mult = readMult('#multInput');
     const contentType = $('#contentTypeInput').value;
     const btn = $('#addChannelBtn');
     btn.disabled = true;
@@ -1438,7 +1589,7 @@ https://www.youtube.com/@channel2
     try{
       const info = await resolveChannelInfo(raw);
       const existingCount = state.channels.filter(c => c.channelId === info.id).length;
-      const entry = buildEntry(info, { indexMode: mode, indexValue: value, indexValue2: value2, label: label, weightPct: weight, contentType: contentType });
+      const entry = buildEntry(info, { indexMode: mode, indexValue: value, indexValue2: value2, label: label, weightPct: weight, weightMult: mult, contentType: contentType });
       state.channels.push(entry);
       saveChannels();
       renderChannels();
@@ -1536,12 +1687,13 @@ https://www.youtube.com/@channel2
     const value2 = $('#indexValue2Input').value || defaultValue2ForMode(mode);
     const label = $('#labelInput').value.trim();
     const weight = readWeight('#pinInput', '#weightInput');
+    const mult = readMult('#multInput');
     const contentType = $('#contentTypeInput').value;
     btn.disabled = true;
     try{
       const info = await resolveChannelInfo(channelId);
       const existingCount = state.channels.filter(c => c.channelId === info.id).length;
-      const entry = buildEntry(info, { indexMode: mode, indexValue: value, indexValue2: value2, label: label, weightPct: weight, contentType: contentType });
+      const entry = buildEntry(info, { indexMode: mode, indexValue: value, indexValue2: value2, label: label, weightPct: weight, weightMult: mult, contentType: contentType });
       state.channels.push(entry);
       saveChannels();
       renderChannels();
@@ -1686,13 +1838,19 @@ https://www.youtube.com/@channel2
   }
 
   // Recomputes how much room there is for these entries so the slider can't go somewhere that doesn't add up.
+  function beRefreshMultHint(){
+    $('#beShareHint').textContent = 'Each of these entries gets ' + fmtMult(normalizeMult($('#beMultInput').value)) + ' the share of an auto entry (they stay unpinned, so they never take a fixed % from the others).';
+  }
   function beUpdateShareUI(reset){
     const mode = $('#beShareMode').value;
     const row = $('#beShareRow'), hint = $('#beShareHint'), range = $('#beShareRange');
     beShareValid = true;
+    $('#beMultRow').style.display = mode === 'mult' ? '' : 'none';
     if(mode !== 'each' && mode !== 'total'){
       row.style.display = 'none';
-      hint.textContent = mode === 'auto' ? 'These entries will split whatever the other pinned entries leave over, equally.' : '';
+      if(mode === 'auto') hint.textContent = 'These entries become plain auto entries (1×) and share what the pins leave over.';
+      else if(mode === 'mult') beRefreshMultHint();
+      else hint.textContent = '';
       return;
     }
     const ents = beScopeEntries();
@@ -1701,13 +1859,13 @@ https://www.youtube.com/@channel2
     const others = state.channels
       .filter(c => !ids.has(c.entryId) && typeof c.weightPct === 'number')
       .reduce((a, c) => a + c.weightPct, 0);
-    const room = Math.max(0, 100 - others);
+    const room = Math.max(0, pinCap() - others);
     const floor1 = (x) => Math.floor(x * 10 + 1e-9) / 10;
     const ceil1 = (x) => Math.ceil(x * 10 - 1e-9) / 10;
     const minV = mode === 'each' ? 0.1 : Math.max(0.1, ceil1(0.1 * n));
     const maxV = mode === 'each' ? floor1(room / Math.max(1, n)) : floor1(room);
     beOthersTxt = others > 0
-      ? 'Entries you aren\'t editing are already pinned at ' + fmtPct(Math.min(100, others)) + ', leaving ' + fmtPct(room) + '.'
+      ? 'Entries you aren\'t editing are already pinned at ' + fmtPct(Math.min(100, others)) + ', leaving ' + fmtPct(room) + ' under your ' + fmtPct(pinCap()) + ' pin cap.'
       : '';
     if(n === 0 || maxV < minV){
       row.style.display = 'none';
@@ -1752,6 +1910,7 @@ https://www.youtube.com/@channel2
     $('#beLabel').value = '';
     $('#beLabel').style.display = 'none';
     $('#beShareMode').value = '';
+    $('#beMultInput').value = 2;
     $('#beResync').checked = false;
     beUpdateShareUI(true);
     $('#bulkEditModal').classList.add('open');
@@ -1764,6 +1923,7 @@ https://www.youtube.com/@channel2
   $('#beScope').addEventListener('change', () => beUpdateShareUI(false));
   $('#beShareMode').addEventListener('change', () => beUpdateShareUI(true));
   $('#beShareRange').addEventListener('input', beRefreshShareLabel);
+  $('#beMultInput').addEventListener('input', () => { if($('#beShareMode').value === 'mult') beRefreshMultHint(); });
   $('#beLabelMode').addEventListener('change', () => {
     $('#beLabel').style.display = $('#beLabelMode').value === 'set' ? '' : 'none';
   });
@@ -1811,7 +1971,8 @@ https://www.youtube.com/@channel2
       if(content) ch.contentType = normalizeContentType(content);
       if(labelMode === 'set') ch.label = newLabel;
       else if(labelMode === 'clear') ch.label = '';
-      if(shareMode === 'auto') ch.weightPct = null;
+      if(shareMode === 'auto'){ ch.weightPct = null; ch.weightMult = 1; }
+      else if(shareMode === 'mult'){ ch.weightPct = null; ch.weightMult = normalizeMult($('#beMultInput').value); }
       else if(perEntry !== null) ch.weightPct = normalizeWeight(perEntry);
     });
     saveChannels();
@@ -1857,6 +2018,7 @@ https://www.youtube.com/@channel2
     const value2 = $('#bulkIndexValue2Input').value || defaultValue2ForMode(mode);
     const label = $('#bulkLabelInput').value.trim();
     const weight = readWeight('#bulkPinInput', '#bulkWeightInput');
+    const mult = readMult('#bulkMultInput');
     const contentType = $('#bulkContentTypeInput').value;
     const btn = $('#bulkAddBtn');
     btn.disabled = true;
@@ -1867,7 +2029,7 @@ https://www.youtube.com/@channel2
       try{
         const info = await resolveChannelInfo(line);
         const existingCount = state.channels.filter(c => c.channelId === info.id).length;
-        const entry = buildEntry(info, { indexMode: mode, indexValue: value, indexValue2: value2, label: label, weightPct: weight, contentType: contentType });
+        const entry = buildEntry(info, { indexMode: mode, indexValue: value, indexValue2: value2, label: label, weightPct: weight, weightMult: mult, contentType: contentType });
         state.channels.push(entry);
         saveChannels();
         renderChannels();
@@ -1902,6 +2064,7 @@ https://www.youtube.com/@channel2
     $('#editValueInput').value = ch.indexValue;
     $('#editValue2Input').value = ch.indexValue2 || defaultValue2ForMode('popular');
     updateEditValueUI(ch.indexMode);
+    $('#editMultInput').value = normalizeMult(ch.weightMult);
     setWeightControl('#editPinInput', '#editWeightInput', ch.weightPct);
     $('#editContentTypeInput').value = ch.contentType || 'videos';
     $('#editModal').classList.add('open');
@@ -1929,6 +2092,7 @@ https://www.youtube.com/@channel2
     ch.indexValue = newValue;
     ch.indexValue2 = newValue2;
     ch.weightPct = readWeight('#editPinInput', '#editWeightInput');
+    ch.weightMult = readMult('#editMultInput');
     ch.contentType = newType;
     saveChannels();
     renderChannels();
@@ -1947,7 +2111,9 @@ https://www.youtube.com/@channel2
       settings: {
         shortsThreshold: state.settings.shortsThreshold,
         maxVideosPerChannel: state.settings.maxVideosPerChannel,
-        autoResyncHours: state.settings.autoResyncHours
+        autoResyncHours: state.settings.autoResyncHours,
+        pinCapPct: state.settings.pinCapPct,
+        creepWarnBelow: state.settings.creepWarnBelow
       },
       channels: state.channels.map(ch => ({
         entryId: ch.entryId,
@@ -1960,6 +2126,7 @@ https://www.youtube.com/@channel2
         indexValue: ch.indexValue,
         indexValue2: ch.indexValue2,
         weightPct: ch.weightPct,
+        weightMult: normalizeMult(ch.weightMult),
         contentType: ch.contentType || 'videos'
       }))
     };
@@ -1984,6 +2151,7 @@ https://www.youtube.com/@channel2
           indexValue: Math.max(1, parseInt(c.indexValue, 10) || defaultValueForMode(mode)),
           indexValue2: mode === 'popular' ? Math.max(1, parseInt(c.indexValue2, 10) || defaultValue2ForMode(mode)) : null,
           weightPct: normalizeWeight(c.weightPct),
+          weightMult: normalizeMult(c.weightMult),
           contentType: normalizeContentType(c.contentType),
           videos: [],
           shownIds: [],
@@ -1998,6 +2166,8 @@ https://www.youtube.com/@channel2
       if(typeof obj.settings.shortsThreshold === 'number') state.settings.shortsThreshold = obj.settings.shortsThreshold;
       if(typeof obj.settings.maxVideosPerChannel === 'number') state.settings.maxVideosPerChannel = obj.settings.maxVideosPerChannel;
       if(typeof obj.settings.autoResyncHours === 'number') state.settings.autoResyncHours = obj.settings.autoResyncHours;
+      if(typeof obj.settings.pinCapPct === 'number') state.settings.pinCapPct = obj.settings.pinCapPct;
+      if(typeof obj.settings.creepWarnBelow === 'number') state.settings.creepWarnBelow = obj.settings.creepWarnBelow;
     }
     saveChannels();
     saveSettings();
@@ -2441,6 +2611,12 @@ https://www.youtube.com/@channel2
         <div class="stub-info">
           <div class="stub-title"><a href="https://www.youtube.com/watch?v=${video.id}" target="_blank" rel="noopener">${escapeHtml(video.title)}</a></div>
           <div class="stub-ch"><img src="${channel.thumb || ''}" alt="" loading="lazy" decoding="async">${escapeHtml(channel.title)}${channel.label ? '<span class="label-pill">' + escapeHtml(channel.label) + '</span>' : ''}</div>
+          <div class="stub-nudge" title="Change how often this channel is picked">
+            <span class="nz-share"></span>
+            <span class="nz-btns">
+              <button class="nz-btn" data-nz="-b"></button><button class="nz-btn" data-nz="-s"></button><button class="nz-btn" data-nz="+s"></button><button class="nz-btn" data-nz="+b"></button>
+            </span>
+          </div>
           <div class="stub-foot">
             <div class="stub-date">${fmtDate(video.publishedAt)}</div>
             <button class="watch-btn" title="Open in YouTube and start watch mode">▶ Watch</button>
@@ -2448,6 +2624,8 @@ https://www.youtube.com/@channel2
         </div>
       </div>
     `;
+    div.dataset.entry = channel.entryId;
+    updateNudgeUI(div, computeShares(state.channels));
     const openThis = () => openPlayer(entry, currentTab === 'custom' ? 'custom' : 'mixed');
     div.querySelector('.watch-btn').addEventListener('click', openThis);
     div.querySelector('.stub-thumb').addEventListener('click', openThis);
@@ -2517,6 +2695,8 @@ https://www.youtube.com/@channel2
     $('#thresholdInput').value = state.settings.shortsThreshold;
     $('#maxVidsInput').value = state.settings.maxVideosPerChannel;
     $('#autoResyncInput').value = state.settings.autoResyncHours;
+    $('#pinCapInput').value = pinCap();
+    $('#creepWarnInput').value = creepThreshold();
     $('#ghTokenInput').value = cloud.token;
     $('#ghIncludeKey').checked = !!cloud.includeKey;
     renderCloudUI();
@@ -2533,6 +2713,8 @@ https://www.youtube.com/@channel2
     state.settings.shortsThreshold = parseInt($('#thresholdInput').value, 10) || 180;
     state.settings.maxVideosPerChannel = parseInt($('#maxVidsInput').value, 10) || 300;
     state.settings.autoResyncHours = Math.max(0, parseInt($('#autoResyncInput').value, 10) || 0);
+    { const cp = parseFloat($('#pinCapInput').value); state.settings.pinCapPct = isFinite(cp) ? Math.min(100, Math.max(5, cp)) : 60; }
+    { const cw = parseFloat($('#creepWarnInput').value); state.settings.creepWarnBelow = isFinite(cw) ? Math.min(100, Math.max(0, cw)) : 20; }
     const newToken = $('#ghTokenInput').value.trim();
     cloud.includeKey = $('#ghIncludeKey').checked;
     if(newToken !== cloud.token){ cloud.token = newToken; cloud.gistId = ''; cloud.rev = null; cloud.sig = null; cloud.error = ''; }
@@ -2609,6 +2791,7 @@ https://www.youtube.com/@channel2
         uploadsPlaylistId: c.uploadsPlaylistId,
         label: c.label || '',
         weightPct: normalizeWeight(c.weightPct),
+        weightMult: normalizeMult(c.weightMult),
         contentType: normalizeContentType(c.contentType),
         indexMode: mode,
         indexValue: Math.max(1, parseInt(c.indexValue, 10) || 1),
@@ -2620,7 +2803,9 @@ https://www.youtube.com/@channel2
       settings: {
         shortsThreshold: numOr(st.shortsThreshold, 180),
         maxVideosPerChannel: numOr(st.maxVideosPerChannel, 300),
-        autoResyncHours: numOr(st.autoResyncHours, 12)
+        autoResyncHours: numOr(st.autoResyncHours, 12),
+        pinCapPct: numOr(st.pinCapPct, 60),
+        creepWarnBelow: numOr(st.creepWarnBelow, 20)
       },
       channels: channels,
       customChosen: (raw.customChosen || []).filter(id => ids.has(id)).slice().sort(),
@@ -2852,9 +3037,9 @@ https://www.youtube.com/@channel2
   // ---------- Init ----------
 
   applyModeUI('count', $('#indexValueInput'), $('#indexValue2Input'), $('#valueHint'));
-  bindWeightControl('#pinInput', '#weightInput', '#weightVal');
-  bindWeightControl('#bulkPinInput', '#bulkWeightInput', '#bulkWeightVal');
-  bindWeightControl('#editPinInput', '#editWeightInput', '#editWeightVal');
+  bindWeightControl('#pinInput', '#weightInput', '#weightVal', '#multInput');
+  bindWeightControl('#bulkPinInput', '#bulkWeightInput', '#bulkWeightVal', '#bulkMultInput');
+  bindWeightControl('#editPinInput', '#editWeightInput', '#editWeightVal', '#editMultInput');
 
   updateKeyBanner();
   renderChannels();
